@@ -7,14 +7,15 @@ import { db } from "@/lib/db";
 import { run } from "@/lib/action";
 import { UserError } from "@/lib/user-error";
 import { int, num, required, str, type ActionState } from "@/lib/form";
-import { DEFAULT_UNIT, roundAmount, scaleWater, UNITS, validateGravity } from "@/lib/brewing";
+import { DEFAULT_POTENTIAL, DEFAULT_UNIT, KINDS, roundAmount, scaleWater, UNITS, validateGravity } from "@/lib/brewing";
 import type { Prisma } from "@/generated/prisma/client";
+import type { BeverageKind } from "@/generated/prisma/enums";
 
 type Tx = Prisma.TransactionClient;
 
 const stage = z.enum(["MASH", "SPARGE", "BOIL", "WHIRLPOOL", "FERMENTATION", "DRY_HOP", "PACKAGING"]);
 
-const ingredientType = z.enum(["GRAIN", "HOP", "YEAST", "WATER", "OTHER"]);
+const ingredientType = z.enum(["GRAIN", "HOP", "YEAST", "HONEY", "SYRUP", "FRUIT", "WATER", "OTHER"]);
 
 const ingredientRows = z.array(
   z.object({
@@ -74,12 +75,21 @@ function parseJson<T>(schema: z.ZodType<T>, raw: string | null): T {
   return result.data;
 }
 
-function parseVersion(fd: FormData) {
+function parseKind(fd: FormData): BeverageKind {
+  const kind = str(fd, "kind") ?? "BEER";
+  if (!KINDS.some((k) => k.value === kind)) throw new Error("Pick beer or mead");
+  return kind as BeverageKind;
+}
+
+/** Mead has no mash or boil, so its beer-only fields are cleared rather than saved stale. */
+const MEAD_CLEARS = { boilTime: 0, targetIbu: null, targetSrm: null, mashWaterL: null, spargeWaterL: null, targetMashPh: null };
+
+function parseVersion(fd: FormData, kind: BeverageKind) {
   const targetOg = num(fd, "targetOg");
   const targetFg = num(fd, "targetFg");
   const gravityError = validateGravity(targetOg, targetFg, ["Target OG", "Target FG"]);
   if (gravityError) throw gravityError;
-  return {
+  const version = {
     notes: str(fd, "versionNotes"),
     equipmentProfileId: int(fd, "equipmentProfileId"),
     batchSize: required(num(fd, "batchSize"), "Batch size"),
@@ -94,6 +104,7 @@ function parseVersion(fd: FormData) {
     spargeWaterL: num(fd, "spargeWaterL"),
     targetMashPh: num(fd, "targetMashPh"),
   };
+  return kind === "MEAD" ? { ...version, ...MEAD_CLEARS } : version;
 }
 
 /** Reuses an ingredient with the same name and type (any case), otherwise creates it. */
@@ -107,7 +118,9 @@ async function findOrCreateIngredient(tx: Tx, name: string, type: z.infer<typeof
   if (existing) {
     return existing.isArchived ? tx.ingredient.update({ where: { id: existing.id }, data: { isArchived: false } }) : existing;
   }
-  return tx.ingredient.create({ data: { ...specs, name, type, stockUnit: DEFAULT_UNIT[type] } });
+  return tx.ingredient.create({
+    data: { ...specs, potential: specs?.potential ?? DEFAULT_POTENTIAL[type] ?? null, name, type, stockUnit: DEFAULT_UNIT[type] },
+  });
 }
 
 const ingredientKey = (name: string, type: string) => `${type}|${name.trim().toLowerCase()}`;
@@ -127,9 +140,9 @@ async function recordNewStock(tx: Tx, fd: FormData, created: Map<string, number>
 }
 
 /** Ingredient, mash and fermentation rows for a version; creates new ingredients typed into the editor. */
-async function versionChildren(tx: Tx, fd: FormData) {
+async function versionChildren(tx: Tx, fd: FormData, kind: BeverageKind) {
   const parsed = parseJson(ingredientRows, str(fd, "ingredients"));
-  const mash = parseJson(mashRows, str(fd, "mashSteps"));
+  const mash = kind === "MEAD" ? [] : parseJson(mashRows, str(fd, "mashSteps"));
   const ferment = parseJson(fermentRows, str(fd, "fermentationSteps"));
   const created = new Map<string, number>();
   const rows = [];
@@ -173,14 +186,16 @@ async function versionChildren(tx: Tx, fd: FormData) {
 
 export async function createRecipe(_: ActionState, fd: FormData) {
   return run(async () => {
-    const version = parseVersion(fd);
+    const kind = parseKind(fd);
+    const version = parseVersion(fd, kind);
     const name = required(str(fd, "name"), "Recipe name");
     // One transaction: a failed save leaves no half-created ingredients or stock behind.
     const recipe = await db.$transaction(async (tx) => {
-      const { ingredientData, mashData, fermentData } = await versionChildren(tx, fd);
+      const { ingredientData, mashData, fermentData } = await versionChildren(tx, fd, kind);
       return tx.recipe.create({
         data: {
           name,
+          kind,
           style: str(fd, "style"),
           notes: str(fd, "notes"),
           versions: {
@@ -206,8 +221,14 @@ export async function createRecipe(_: ActionState, fd: FormData) {
  */
 export async function updateRecipe(recipeId: number, _: ActionState, fd: FormData) {
   return run(async () => {
-    const version = parseVersion(fd);
+    const kind = parseKind(fd);
+    const version = parseVersion(fd, kind);
     const name = required(str(fd, "name"), "Recipe name");
+    const recipe = await db.recipe.findUniqueOrThrow({ where: { id: recipeId }, select: { kind: true, _count: { select: { sessions: true } } } });
+    // Brews keep the steps they were started with, so the kind is fixed once there are any.
+    if (kind !== recipe.kind && recipe._count.sessions > 0) {
+      throw new UserError("This recipe has brews, so it can't switch between beer and mead. Create a new recipe instead.");
+    }
     const latest = await db.recipeVersion.findFirstOrThrow({
       where: { recipeId },
       orderBy: { version: "desc" },
@@ -216,11 +237,12 @@ export async function updateRecipe(recipeId: number, _: ActionState, fd: FormDat
     const newVersion = latest._count.sessions > 0 || fd.get("asNewVersion") === "on";
 
     await db.$transaction(async (tx) => {
-      const { ingredientData, mashData, fermentData } = await versionChildren(tx, fd);
+      const { ingredientData, mashData, fermentData } = await versionChildren(tx, fd, kind);
       await tx.recipe.update({
         where: { id: recipeId },
         data: {
           name,
+          kind,
           style: str(fd, "style"),
           notes: str(fd, "notes"),
         },
@@ -321,6 +343,7 @@ export async function saveScaledRecipe(versionId: number, _: ActionState, fd: Fo
       const copy = await db.recipe.create({
         data: {
           name: `${src.recipe.name} (${size} L)`,
+          kind: src.recipe.kind,
           style: src.recipe.style,
           notes: src.recipe.notes,
           versions: { create: { version: 1, ...data } },

@@ -4,15 +4,15 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { run } from "@/lib/action";
-import { PACKAGING_METHODS, STATUSES, STEPS, validateGravity } from "@/lib/brewing";
+import { PACKAGING_METHODS, STATUSES, stepByType, stepsFor, validateGravity } from "@/lib/brewing";
 import { int, num, required, str, type ActionState } from "@/lib/form";
 import { PHOTO_MAX_BYTES, sniffImageType } from "@/lib/image";
-import type { BrewStatus } from "@/generated/prisma/enums";
+import type { BeverageKind, BrewStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
 const touch = () => revalidatePath("/", "layout");
 
-const allSteps = () => ({ create: STEPS.map((s) => ({ type: s.type })) });
+const allSteps = (kind: BeverageKind) => ({ create: stepsFor(kind).map((s) => ({ type: s.type })) });
 
 async function nextBatchNumber(tx: Prisma.TransactionClient, recipeId: number) {
   const last = await tx.brewSession.aggregate({ where: { recipeId }, _max: { batchNumber: true } });
@@ -24,7 +24,7 @@ export async function startBrew(recipeVersionId: number, _: ActionState) {
   return run(async () => {
     const version = await db.recipeVersion.findUniqueOrThrow({
       where: { id: recipeVersionId },
-      include: { ingredients: { orderBy: { sortOrder: "asc" } } },
+      include: { recipe: { select: { kind: true } }, ingredients: { orderBy: { sortOrder: "asc" } } },
     });
     const session = await db.$transaction(async (tx) =>
       tx.brewSession.create({
@@ -45,7 +45,7 @@ export async function startBrew(recipeVersionId: number, _: ActionState) {
               sortOrder: i.sortOrder,
             })),
           },
-          steps: allSteps(),
+          steps: allSteps(version.recipe.kind),
         },
       }),
     );
@@ -59,7 +59,7 @@ export async function cloneBrew(sourceId: number, _: ActionState) {
   return run(async () => {
     const source = await db.brewSession.findUniqueOrThrow({
       where: { id: sourceId },
-      include: { ingredients: { orderBy: { sortOrder: "asc" } } },
+      include: { recipe: { select: { kind: true } }, ingredients: { orderBy: { sortOrder: "asc" } } },
     });
     const session = await db.$transaction(async (tx) =>
       tx.brewSession.create({
@@ -81,7 +81,7 @@ export async function cloneBrew(sourceId: number, _: ActionState) {
               sortOrder: i.sortOrder,
             })),
           },
-          steps: allSteps(),
+          steps: allSteps(source.recipe.kind),
         },
       }),
     );
@@ -146,8 +146,11 @@ export async function updateBrewIngredient(id: number, _: ActionState, fd: FormD
 /** Upserts one measurement per preset label; clearing a field removes that reading. */
 export async function saveStepActuals(stepId: number, _: ActionState, fd: FormData) {
   return run(async () => {
-    const step = await db.brewStep.findUniqueOrThrow({ where: { id: stepId } });
-    const presets = STEPS.find((s) => s.type === step.type)!.presets;
+    const step = await db.brewStep.findUniqueOrThrow({
+      where: { id: stepId },
+      include: { brewSession: { select: { recipe: { select: { kind: true } } } } },
+    });
+    const presets = stepByType(step.type, step.brewSession.recipe.kind).presets;
     const existing = await db.measurement.findMany({
       where: { brewStepId: stepId, type: { in: presets.map((p) => p.type) } },
     });

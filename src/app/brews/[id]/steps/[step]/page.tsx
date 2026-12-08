@@ -14,12 +14,12 @@ import {
   fmtSg,
   PACKAGING_METHODS,
   preBoilVolume,
-  STEPS,
   stepBySlug,
+  stepsFor,
   tempWarning,
   type Deviation,
 } from "@/lib/brewing";
-import type { AdditionStage, IngredientType, StepType } from "@/generated/prisma/enums";
+import type { AdditionStage, BeverageKind, IngredientType, StepType } from "@/generated/prisma/enums";
 import {
   addFermentationLog,
   addMeasurement,
@@ -33,6 +33,8 @@ import {
 } from "../../../actions";
 import { ProblemCard, ProblemForm } from "../../../journal";
 import { PrimingCalculator } from "./priming-calculator";
+import { TosnaCalculator } from "./tosna-calculator";
+import { StabilizeCalculator } from "./stabilize-calculator";
 import { PhotoUploader } from "./photo-uploader";
 import { getI18n } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/core";
@@ -47,8 +49,15 @@ type Addition = {
   type: IngredientType | null;
 };
 
+/** Mead: what goes into the must before pitching (honey, water, anything for the kettle) and the yeast. */
+function inMust(a: Addition) {
+  if (a.type === "YEAST" || ["MASH", "SPARGE", "BOIL", "WHIRLPOOL"].includes(a.stage)) return true;
+  return a.stage === "FERMENTATION" && (a.type === "HONEY" || a.type === "SYRUP" || a.type === "WATER");
+}
+
 function targetsFor(
   type: StepType,
+  kind: BeverageKind,
   v: {
     batchSize: number;
     boilTime: number;
@@ -68,7 +77,33 @@ function targetsFor(
 ): { lines: Line[]; additions: Addition[]; additionsTitle?: string } {
   const at = (...stages: AdditionStage[]) => additions.filter((a) => stages.includes(a.stage));
   const totalWater = v.mashWaterL != null || v.spargeWaterL != null ? (v.mashWaterL ?? 0) + (v.spargeWaterL ?? 0) : null;
+  const plan = v.fermentationSteps.map((f, i) => ({ label: `${i + 1}. ${f.name}`, value: fmtFermentStep(f, t) }));
   switch (type) {
+    case "MUST_PREP":
+      return {
+        lines: [
+          { label: t("Target volume"), value: fmtNum(v.batchSize, "L") },
+          { label: t("Target OG"), value: fmtSg(v.targetOg) },
+          { label: t("Water"), value: v.waterSource ?? "–" },
+        ],
+        additions: additions.filter(inMust),
+        additionsTitle: t("Must & yeast"),
+      };
+    case "RACKING":
+      return {
+        lines: [...plan, { label: t("Target FG"), value: fmtSg(v.targetFg) }],
+        additions: [],
+      };
+    case "STABILIZING":
+      return {
+        lines: [
+          { label: t("Target FG"), value: fmtSg(v.targetFg) },
+          { label: t("Order"), value: t("Stabilize first, wait 24 h, then backsweeten") },
+        ],
+        additions: [],
+      };
+    case "AGING":
+      return { lines: plan, additions: [] };
     case "WATER_PREP":
       return {
         lines: [
@@ -115,12 +150,8 @@ function targetsFor(
       };
     case "FERMENTATION":
       return {
-        lines: [
-          ...v.fermentationSteps.map((f, i) => ({ label: `${i + 1}. ${f.name}`, value: fmtFermentStep(f, t) })),
-          { label: t("Target OG"), value: fmtSg(v.targetOg) },
-          { label: t("Target FG"), value: fmtSg(v.targetFg) },
-        ],
-        additions: at("FERMENTATION", "DRY_HOP"),
+        lines: [...plan, { label: t("Target OG"), value: fmtSg(v.targetOg) }, { label: t("Target FG"), value: fmtSg(v.targetFg) }],
+        additions: kind === "MEAD" ? at("FERMENTATION", "DRY_HOP").filter((a) => !inMust(a)) : at("FERMENTATION", "DRY_HOP"),
       };
     case "PACKAGING":
       return {
@@ -158,6 +189,17 @@ function stepWarnings(
       });
     }
   }
+  if (type === "MUST_PREP") {
+    const sg = readings.get("Must SG");
+    if (v.targetOg != null && sg != null && Math.abs(sg - v.targetOg) > 0.005) {
+      out.push({
+        label: "Must SG",
+        target: fmtSg(v.targetOg),
+        actual: fmtSg(sg),
+        message: `Must gravity ${sg > v.targetOg ? "higher" : "lower"} than target OG`,
+      });
+    }
+  }
   if (type === "BOILING") {
     const sg = readings.get("Post-boil SG");
     if (v.targetOg != null && sg != null && Math.abs(sg - v.targetOg) > 0.005) {
@@ -175,15 +217,14 @@ function stepWarnings(
 export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step]">) {
   const params = await props.params;
   const sp = await props.searchParams;
-  const def = stepBySlug(params.step);
   const sessionId = Number(params.id);
-  if (!def || !Number.isInteger(sessionId)) notFound();
+  if (!Number.isInteger(sessionId)) notFound();
   const { t, date } = await getI18n();
 
   const session = await db.brewSession.findUnique({
     where: { id: sessionId },
     include: {
-      recipe: { select: { name: true } },
+      recipe: { select: { name: true, kind: true } },
       recipeVersion: {
         include: {
           equipmentProfile: true,
@@ -195,6 +236,9 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
     },
   });
   if (!session) notFound();
+  const kind = session.recipe.kind;
+  const def = stepBySlug(params.step, kind);
+  if (!def) notFound();
 
   const step = await db.brewStep.findUnique({
     where: { brewSessionId_type: { brewSessionId: sessionId, type: def.type } },
@@ -232,7 +276,7 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
     stage: i.stage,
     type: i.ingredient?.type ?? null,
   }));
-  const target = targetsFor(def.type, v, additions, t);
+  const target = targetsFor(def.type, kind, v, additions, t);
   const presetTypes = new Set(def.presets.map((p) => p.type));
   const readings = new Map(step.measurements.map((m) => [m.type, m.value]));
   const extraMeasurements = step.measurements.filter((m) => !presetTypes.has(m.type));
@@ -242,9 +286,10 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
       ? { title: sp.problem, description: typeof sp.detail === "string" ? sp.detail : undefined }
       : undefined;
 
-  const idx = STEPS.findIndex((s) => s.type === def.type);
-  const prevDef = STEPS[idx - 1];
-  const nextDef = STEPS[idx + 1];
+  const steps = stepsFor(kind);
+  const idx = steps.findIndex((s) => s.type === def.type);
+  const prevDef = steps[idx - 1];
+  const nextDef = steps[idx + 1];
   const base = `/brews/${session.id}`;
   const title = batchLabel(session.recipe.name, session.batchNumber);
   const today = new Date().toISOString().slice(0, 10);
@@ -266,6 +311,43 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
             maxTempC: temps.length ? Math.max(...temps) : 20,
           };
         })()
+      : null;
+
+  // Mead calculators start from the latest readings of any step (must SG, racked volume, pH…).
+  const meadReadings =
+    kind === "MEAD" && (def.type === "FERMENTATION" || def.type === "STABILIZING")
+      ? new Map(
+          (await db.measurement.findMany({ where: { brewStep: { brewSessionId: sessionId } }, orderBy: { recordedAt: "asc" } })).map((m) => [
+            m.type,
+            m.value,
+          ]),
+        )
+      : null;
+  const tosnaDefaults =
+    meadReadings && def.type === "FERMENTATION"
+      ? {
+          og: meadReadings.get("Must SG") ?? session.actualOg ?? v.targetOg,
+          volumeL: meadReadings.get("Must volume") ?? session.actualVolume ?? v.batchSize,
+          brewDate: session.brewDate.toISOString().slice(0, 10),
+          // Dry yeast packets for wine and mead are 5 g.
+          yeastG: (() => {
+            const grams = session.ingredients.flatMap((i) => {
+              const amount = i.actualAmount ?? i.plannedAmount;
+              if (i.ingredient?.type !== "YEAST" || amount == null) return [];
+              return i.unit === "g" ? [amount] : i.unit === "pkg" ? [amount * 5] : [];
+            });
+            return grams.length ? grams.reduce((a, b) => a + b, 0) : null;
+          })(),
+        }
+      : null;
+  const stabilizeDefaults =
+    meadReadings && def.type === "STABILIZING"
+      ? {
+          volumeL: meadReadings.get("Racked volume") ?? session.actualVolume ?? v.batchSize,
+          ph: meadReadings.get("Aging pH") ?? meadReadings.get("Must pH") ?? null,
+          currentSg: meadReadings.get("Racking SG") ?? session.actualFg ?? null,
+          targetSg: v.targetFg,
+        }
       : null;
 
   const current = fermentationSeries(session.brewDate, session.actualOg, step.fermentationLog);
@@ -475,7 +557,7 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
                   <Input name="temperature" type="number" step="0.1" inputMode="decimal" />
                 </Field>
                 <Field label={t("Gravity")}>
-                  <Input name="gravity" type="number" step="0.001" min="0.99" max="1.2" inputMode="decimal" />
+                  <Input name="gravity" type="number" step="0.001" min="0.98" max="1.2" inputMode="decimal" />
                 </Field>
                 <Field label="pH">
                   <Input name="ph" type="number" step="0.01" inputMode="decimal" />
@@ -502,6 +584,18 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
             </Card>
           )}
 
+          {tosnaDefaults && (
+            <Card>
+              <CardTitle>{t("Nutrient schedule (TOSNA)")}</CardTitle>
+              <TosnaCalculator {...tosnaDefaults} />
+            </Card>
+          )}
+          {stabilizeDefaults && (
+            <Card>
+              <CardTitle>{t("Stabilize & backsweeten")}</CardTitle>
+              <StabilizeCalculator {...stabilizeDefaults} />
+            </Card>
+          )}
           {primingDefaults && (
             <Card>
               <CardTitle>{t("Priming sugar")}</CardTitle>

@@ -10,7 +10,7 @@ export const RECIPE_FILE_FORMAT = "brewing-journal-recipe";
 const n = z.number().finite().nullish().transform((v) => v ?? null);
 const s = z.string().nullish().transform((v) => v ?? null);
 
-export const ingredientType = z.enum(["GRAIN", "HOP", "YEAST", "WATER", "OTHER"]);
+export const ingredientType = z.enum(["GRAIN", "HOP", "YEAST", "HONEY", "SYRUP", "FRUIT", "WATER", "OTHER"]);
 export const additionStage = z.enum(["MASH", "SPARGE", "BOIL", "WHIRLPOOL", "FERMENTATION", "DRY_HOP", "PACKAGING"]);
 
 const fileIngredient = z.object({
@@ -31,6 +31,8 @@ const fileIngredient = z.object({
 
 export const recipeData = z.object({
   name: z.string().trim().min(1),
+  // Files from before mead support have no kind: they are beer.
+  kind: z.enum(["BEER", "MEAD"]).nullish().transform((v) => v ?? "BEER"),
   style: s,
   notes: s,
   versionNotes: s,
@@ -105,9 +107,13 @@ type VersionWithChildren = {
 };
 
 /** A recipe version as plain data. */
-export function toRecipeData(recipe: { name: string; style: string | null; notes: string | null }, v: VersionWithChildren): RecipeData {
+export function toRecipeData(
+  recipe: { name: string; kind: RecipeData["kind"]; style: string | null; notes: string | null },
+  v: VersionWithChildren,
+): RecipeData {
   return {
     name: recipe.name,
+    kind: recipe.kind,
     style: recipe.style,
     notes: recipe.notes,
     versionNotes: v.notes,
@@ -184,7 +190,7 @@ function compact(value: unknown): unknown {
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([k, v]) => v != null && v !== "" && !(k === "unfermentable" && v === false))
+        .filter(([k, v]) => v != null && v !== "" && !(k === "unfermentable" && v === false) && !(k === "kind" && v === "BEER"))
         .map(([k, v]) => [k, compact(v)]),
     );
   }

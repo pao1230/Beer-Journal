@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { run } from "@/lib/action";
 import { UserError } from "@/lib/user-error";
 import { num, required, str, type ActionState } from "@/lib/form";
-import { INGREDIENT_TYPES, UNITS } from "@/lib/brewing";
+import { GRAVITY_TYPES, INGREDIENT_TYPES, UNFERMENTABLE_TYPES, UNITS } from "@/lib/brewing";
 import { WATER_SALTS } from "@/lib/calc";
 import { importCatalog } from "@/lib/catalog";
 import type { IngredientType } from "@/generated/prisma/enums";
@@ -27,8 +27,8 @@ function parse(fd: FormData) {
     supplier: str(fd, "supplier"),
     notes: str(fd, "notes"),
     color: pick(["GRAIN"], num(fd, "color")),
-    potential: pick(["GRAIN", "OTHER"], num(fd, "potential")),
-    unfermentable: type === "OTHER" && fd.get("unfermentable") === "on",
+    potential: pick(GRAVITY_TYPES, num(fd, "potential")),
+    unfermentable: UNFERMENTABLE_TYPES.includes(type) && fd.get("unfermentable") === "on",
     alphaAcid: pick(["HOP"], num(fd, "alphaAcid")),
     form: pick(["HOP", "YEAST"], str(fd, "form")),
     attenuation: pick(["YEAST"], num(fd, "attenuation")),

@@ -11,6 +11,9 @@ enum IngredientType {
   GRAIN
   HOP
   YEAST
+  HONEY
+  SYRUP
+  FRUIT
   WATER
   OTHER
 }
@@ -25,11 +28,18 @@ enum AdditionStage {
   PACKAGING
 }
 
+/// What a recipe makes: decides the brew steps and which recipe fields apply.
+enum BeverageKind {
+  BEER
+  MEAD
+}
+
 enum BrewStatus {
   PLANNING
   BREWING
   FERMENTING
   CONDITIONING
+  AGING
   COMPLETED
   CANCELLED
 }
@@ -48,6 +58,11 @@ enum StepType {
   COOLING
   FERMENTATION
   PACKAGING
+  // Mead
+  MUST_PREP
+  RACKING
+  STABILIZING
+  AGING
 }
 
 model Ingredient {
@@ -62,13 +77,13 @@ model Ingredient {
   isFavorite    Boolean        @default(false)
   // Grain
   color         Float? // °Lovibond
-  potential     Float? // specific gravity per kg/L, e.g. 1.037
+  potential     Float? // grain, honey, syrup, fruit, sugars: specific gravity per kg/L, e.g. 1.037
   // Hop / Yeast
   alphaAcid     Float? // %
   form          String? // hop: pellet/leaf/cryo · yeast: dry/liquid
   attenuation   Float? // %
   flocculation  String?
-  // Sugars/lactose: true when yeast can't ferment it (stays in FG)
+  // Sugars/lactose/syrups: true when yeast can't ferment it (stays in FG)
   unfermentable Boolean        @default(false)
   // Water agent: which salt, for the water-profile calculator (CaCl2, CaSO4, MgSO4, NaHCO3, CaCO3, NaCl)
   waterSalt     String?
@@ -99,12 +114,13 @@ model EquipmentProfile {
 }
 
 model Recipe {
-  id        Int      @id @default(autoincrement())
+  id        Int          @id @default(autoincrement())
   name      String
+  kind      BeverageKind @default(BEER)
   style     String?
   notes     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 
   versions RecipeVersion[]
   sessions BrewSession[]

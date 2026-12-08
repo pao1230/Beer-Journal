@@ -3,12 +3,20 @@
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, ButtonLink, Field, Input, Select, Textarea } from "@/components/ui";
-import { DEFAULT_UNIT, INGREDIENT_TYPES, UNITS } from "@/lib/brewing";
+import { DEFAULT_UNIT, GRAVITY_TYPES, INGREDIENT_TYPES, UNFERMENTABLE_TYPES, UNITS } from "@/lib/brewing";
 import { WATER_SALTS } from "@/lib/calc";
 import type { ActionState } from "@/lib/form";
 import { useI18n } from "@/lib/i18n/client";
 import type { Ingredient } from "@/generated/prisma/client";
 import type { IngredientType } from "@/generated/prisma/enums";
+
+// Typical values per type, shown under the potential field.
+const POTENTIAL_HINT: Partial<Record<IngredientType, string>> = {
+  HONEY: "Honey is about 1.035 (≈ 80% sugar)",
+  SYRUP: "e.g. maple 1.030, candi syrup 1.032, golden syrup 1.036",
+  FRUIT: "Optional, from the sugar in the fruit — e.g. 1.008–1.015 for most fruit",
+  OTHER: "Only for sugars/lactose that add gravity, e.g. 1.035",
+};
 
 export function IngredientForm({
   action,
@@ -53,15 +61,16 @@ export function IngredientForm({
           </Field>
         </>
       )}
-      {type === "OTHER" && (
-        <>
-          <Field label={t("Potential (SG)")} hint={t("Only for sugars/lactose that add gravity, e.g. 1.035")}>
-            <Input name="potential" type="number" step="0.001" min="1" max="1.1" defaultValue={i?.potential ?? ""} />
-          </Field>
-          <label className="flex items-center gap-2 self-center text-sm">
-            <input type="checkbox" name="unfermentable" defaultChecked={i?.unfermentable ?? false} /> {t("Unfermentable (e.g. lactose) — stays in FG")}
-          </label>
-        </>
+      {type !== "GRAIN" && GRAVITY_TYPES.includes(type) && (
+        <Field label={t("Potential (SG)")} hint={t(POTENTIAL_HINT[type] ?? POTENTIAL_HINT.OTHER!)}>
+          <Input name="potential" type="number" step="0.001" min="1" max="1.1" defaultValue={i?.potential ?? ""} key={type} />
+        </Field>
+      )}
+      {UNFERMENTABLE_TYPES.includes(type) && (
+        <label className="flex items-center gap-2 self-center text-sm">
+          <input type="checkbox" name="unfermentable" defaultChecked={i?.unfermentable ?? false} />{" "}
+          {t(type === "SYRUP" ? "Unfermentable (e.g. flavour syrup) — stays in FG" : "Unfermentable (e.g. lactose) — stays in FG")}
+        </label>
       )}
       {type === "HOP" && (
         <>

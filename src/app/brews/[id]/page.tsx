@@ -15,7 +15,7 @@ import {
   fmtSg,
   gravityWarnings,
   STATUSES,
-  STEPS,
+  stepsFor,
 } from "@/lib/brewing";
 import { cloneBrew, deleteSession, updateBrewIngredient, updateSession } from "../actions";
 import { LessonForm, LessonItem, ProblemCard, ProblemForm } from "../journal";
@@ -107,7 +107,9 @@ export default async function BrewPage(props: PageProps<"/brews/[id]">) {
   const unpriced = costs.filter((c) => c == null).length;
   const litres = session.actualVolume ?? v.batchSize;
   const stepsByType = new Map(session.steps.map((s) => [s.type, s]));
-  const phReadings = STEPS.flatMap((def) => {
+  const steps = stepsFor(session.recipe.kind);
+  const isMead = session.recipe.kind === "MEAD";
+  const phReadings = steps.flatMap((def) => {
     const step = stepsByType.get(def.type);
     if (!step) return [];
     return [
@@ -219,10 +221,10 @@ export default async function BrewPage(props: PageProps<"/brews/[id]">) {
                 <Input name="actualVolume" type="number" step="0.1" min="0" defaultValue={session.actualVolume ?? ""} />
               </Field>
               <Field label={t("Actual OG")}>
-                <Input name="actualOg" type="number" step="0.001" min="0.99" max="1.2" defaultValue={session.actualOg ?? ""} />
+                <Input name="actualOg" type="number" step="0.001" min="0.98" max="1.2" defaultValue={session.actualOg ?? ""} />
               </Field>
               <Field label={t("Actual FG")}>
-                <Input name="actualFg" type="number" step="0.001" min="0.99" max="1.2" defaultValue={session.actualFg ?? ""} />
+                <Input name="actualFg" type="number" step="0.001" min="0.98" max="1.2" defaultValue={session.actualFg ?? ""} />
               </Field>
               <Field label={t("Notes")} className="col-span-2 sm:col-span-3">
                 <Textarea name="notes" rows={2} defaultValue={session.notes ?? ""} />
@@ -236,7 +238,7 @@ export default async function BrewPage(props: PageProps<"/brews/[id]">) {
           <Card>
             <CardTitle>{t("Brew steps")}</CardTitle>
             <ol className="divide-y divide-border">
-              {STEPS.map((def, idx) => {
+              {steps.map((def, idx) => {
                 const step = stepsByType.get(def.type);
                 if (!step) return null;
                 const counts = [
@@ -352,14 +354,14 @@ export default async function BrewPage(props: PageProps<"/brews/[id]">) {
           </Card>
 
           <Card>
-            <CardTitle>{t("Efficiency & cost")}</CardTitle>
+            <CardTitle>{isMead ? t("Cost") : t("Efficiency & cost")}</CardTitle>
             <div className="grid grid-cols-2 gap-3">
-              <Stat label={t("Brewhouse efficiency")} value={efficiency == null ? "–" : `${efficiency.toFixed(0)}%`} />
+              {!isMead && <Stat label={t("Brewhouse efficiency")} value={efficiency == null ? "–" : `${efficiency.toFixed(0)}%`} />}
               <Stat label={t("Batch cost")} value={fmtMoney(batchCost)} />
               <Stat label={t("Cost per litre")} value={batchCost == null ? "–" : fmtMoney(batchCost / litres)} />
               <Stat label={t("Per 330 ml")} value={batchCost == null ? "–" : fmtMoney((batchCost / litres) * 0.33)} />
             </div>
-            {efficiency == null && (
+            {efficiency == null && !isMead && (
               <p className="mt-2 text-xs text-muted-foreground">{t("Efficiency needs actual OG, volume and grain potentials.")}</p>
             )}
             {unpriced > 0 && batchCost != null && (

@@ -6,7 +6,7 @@ import { IngredientTable } from "@/components/ingredient-table";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge, Button, ButtonLink, Card, CardTitle, Empty, PageHeader, Stat } from "@/components/ui";
 import { db } from "@/lib/db";
-import { abv, batchLabel, fmtAbv, fmtFermentStep, fmtNum, fmtSg, preBoilVolume } from "@/lib/brewing";
+import { abv, batchLabel, fmtAbv, fmtFermentStep, fmtNum, fmtSg, kindIcon, preBoilVolume } from "@/lib/brewing";
 import { startBrew } from "@/app/brews/actions";
 import { deleteRecipe } from "../actions";
 import { CalcTable } from "@/components/calc-card";
@@ -61,7 +61,8 @@ export default async function RecipePage(props: PageProps<"/recipes/[id]">) {
   });
   const untracked = version.ingredients.filter((i) => !stock.get(i.ingredientId)?.stockUnit).length;
   const isLatest = version.id === latest.id;
-  const preBoil = preBoilVolume(version.batchSize, version.boilTime, version.equipmentProfile);
+  const isMead = recipe.kind === "MEAD";
+  const preBoil = isMead ? null : preBoilVolume(version.batchSize, version.boilTime, version.equipmentProfile);
 
   return (
     <>
@@ -69,6 +70,7 @@ export default async function RecipePage(props: PageProps<"/recipes/[id]">) {
         title={recipe.name}
         subtitle={
           <>
+            {isMead && <span>🍯 {t("Mead")} · </span>}
             {recipe.style && <span>{recipe.style} · </span>}v{version.version}
             {!isLatest && <Badge className="ml-2">{t("Older version — latest is v{n}", { n: latest.version })}</Badge>}
           </>
@@ -76,7 +78,7 @@ export default async function RecipePage(props: PageProps<"/recipes/[id]">) {
         actions={
           <>
             <ActionForm action={startBrew.bind(null, version.id)}>
-              <Button>{isLatest ? `🍺 ${t("Brew Again")}` : t("Brew v{n}", { n: version.version })}</Button>
+              <Button>{isLatest ? `${kindIcon(recipe.kind)} ${t("Brew Again")}` : t("Brew v{n}", { n: version.version })}</Button>
             </ActionForm>
             <ButtonLink href={`/recipes/${recipe.id}/edit`} variant="secondary">
               {t("Edit")}
@@ -97,12 +99,12 @@ export default async function RecipePage(props: PageProps<"/recipes/[id]">) {
             <CardTitle>{t("Targets")}</CardTitle>
             <div className="grid grid-cols-3 gap-4 sm:grid-cols-4">
               <Stat label={t("Batch")} value={fmtNum(version.batchSize, "L")} />
-              <Stat label={t("Boil")} value={t("{n} min", { n: version.boilTime })} />
+              {!isMead && <Stat label={t("Boil")} value={t("{n} min", { n: version.boilTime })} />}
               <Stat label="OG" value={fmtSg(version.targetOg)} />
               <Stat label="FG" value={fmtSg(version.targetFg)} />
               <Stat label="ABV" value={fmtAbv(abv(version.targetOg, version.targetFg))} />
-              <Stat label="IBU" value={fmtNum(version.targetIbu)} />
-              <Stat label="SRM" value={fmtNum(version.targetSrm)} />
+              {!isMead && <Stat label="IBU" value={fmtNum(version.targetIbu)} />}
+              {!isMead && <Stat label="SRM" value={fmtNum(version.targetSrm)} />}
               <Stat label="CO2" value={fmtNum(version.targetCarbonation, "vol")} />
             </div>
           </Card>
@@ -111,6 +113,7 @@ export default async function RecipePage(props: PageProps<"/recipes/[id]">) {
             <CardTitle>{t("Calculated from ingredients")}</CardTitle>
             <CalcTable
               calc={calc}
+              kind={recipe.kind}
               targets={{ og: version.targetOg, fg: version.targetFg, ibu: version.targetIbu, srm: version.targetSrm }}
             />
           </Card>
@@ -136,38 +139,44 @@ export default async function RecipePage(props: PageProps<"/recipes/[id]">) {
           </Card>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Card>
-              <CardTitle>{t("Mash")}</CardTitle>
-              {version.mashSteps.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("No mash steps.")}</p>
-              ) : (
-                <ol className="flex flex-col gap-1 text-sm">
-                  {version.mashSteps.map((m, idx) => (
-                    <li key={m.id} className="flex justify-between gap-2">
-                      <span>
-                        {idx + 1}. {m.name}
-                      </span>
-                      <span className="tabular-nums">
-                        {m.temperature}°C · {t("{n} min", { n: m.timeMin })}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </Card>
+            {!isMead && (
+              <Card>
+                <CardTitle>{t("Mash")}</CardTitle>
+                {version.mashSteps.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t("No mash steps.")}</p>
+                ) : (
+                  <ol className="flex flex-col gap-1 text-sm">
+                    {version.mashSteps.map((m, idx) => (
+                      <li key={m.id} className="flex justify-between gap-2">
+                        <span>
+                          {idx + 1}. {m.name}
+                        </span>
+                        <span className="tabular-nums">
+                          {m.temperature}°C · {t("{n} min", { n: m.timeMin })}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </Card>
+            )}
             <Card>
               <CardTitle>{t("Water & volumes")}</CardTitle>
               <dl className="grid grid-cols-2 gap-y-1 text-sm">
                 <dt className="text-muted-foreground">{t("Source")}</dt>
                 <dd>{version.waterSource ?? "–"}</dd>
-                <dt className="text-muted-foreground">{t("Mash water")}</dt>
-                <dd>{fmtNum(version.mashWaterL, "L")}</dd>
-                <dt className="text-muted-foreground">{t("Sparge water")}</dt>
-                <dd>{fmtNum(version.spargeWaterL, "L")}</dd>
-                <dt className="text-muted-foreground">{t("Target mash pH")}</dt>
-                <dd>{fmtNum(version.targetMashPh)}</dd>
-                <dt className="text-muted-foreground">{t("Est. pre-boil")}</dt>
-                <dd>{preBoil == null ? "–" : `${preBoil.toFixed(1)} L`}</dd>
+                {!isMead && (
+                  <>
+                    <dt className="text-muted-foreground">{t("Mash water")}</dt>
+                    <dd>{fmtNum(version.mashWaterL, "L")}</dd>
+                    <dt className="text-muted-foreground">{t("Sparge water")}</dt>
+                    <dd>{fmtNum(version.spargeWaterL, "L")}</dd>
+                    <dt className="text-muted-foreground">{t("Target mash pH")}</dt>
+                    <dd>{fmtNum(version.targetMashPh)}</dd>
+                    <dt className="text-muted-foreground">{t("Est. pre-boil")}</dt>
+                    <dd>{preBoil == null ? "–" : `${preBoil.toFixed(1)} L`}</dd>
+                  </>
+                )}
                 <dt className="text-muted-foreground">{t("Equipment")}</dt>
                 <dd>{version.equipmentProfile?.name ?? "–"}</dd>
               </dl>

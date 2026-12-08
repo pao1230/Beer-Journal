@@ -81,7 +81,12 @@ const GRAIN_RE =
   /malt|มอลต|grain|pilsner|pilsen|\bpils\b|munich|vienna|crystal|caramel|\bcara|wheat|oat|barley|flaked|\brye\b|\bdme\b|\blme\b|extract|chocolate|roast|biscuit|aromatic|victory|special b|carafa|honey malt|melanoidin|acidulated|maris otter|golden promise|\bpale\b/i;
 const WATER_RE = /gypsum|caso4|cacl2|calcium chloride|calcium sulfate|epsom|mgso4|baking soda|nahco3|\bchalk\b|caco3|\bnacl\b|table salt|campden/i;
 const OTHER_RE =
-  /irish moss|whirlfloc|protafloc|nutrient|lactose|sugar|dextrose|sucrose|honey|candi|maltodextrin|lactic|phosphoric|acid|gelatin|biofine|fruit|zest|peel|coriander|vanilla|cacao|coffee|spice|salt|น้ำตาล|นำตาล/i;
+  /irish moss|whirlfloc|protafloc|nutrient|lactose|sugar|dextrose|sucrose|candi|maltodextrin|lactic|phosphoric|acid|gelatin|biofine|zest|peel|coriander|vanilla|cacao|coffee|spice|salt|น้ำตาล|นำตาล/i;
+const MEAD_RE = /\bmead\b|melomel|metheglin|cyser|pyment|bochet|braggot|hydromel|เหล้าน้ำผึ้ง|มี้ด/i;
+const HONEY_RE = /honey|น้ำผึ้ง|นำผึ้ง/i;
+const SYRUP_RE = /syrup|ไซรัป|ไซรับ|น้ำเชื่อม|treacle|molasses|agave/i;
+const FRUIT_RE =
+  /\bfruit\b|ผลไม้|puree|purée|berry|berries|cherr|mango|มะม่วง|passion ?fruit|เสาวรส|lychee|ลิ้นจี่|longan|ลำไย|pineapple|สับปะรด|guava|ฝรั่ง|peach|apricot|plum|grape|องุ่น|apple juice|\bjuice\b/i;
 const FORM_ONLY = /^(?:(?:dry|liquid)\s*(?:yeast)?|pellets?|leaf|whole|cryo|ยีสตแหง|ยีสตน้ำ)$/i;
 
 function classify(name: string, unit: string, hint: Section | null, known: KnownIngredient[]): { type: IngredientType; sure: boolean } {
@@ -96,6 +101,11 @@ function classify(name: string, unit: string, hint: Section | null, known: Known
   if (/nutrient/i.test(name)) return { type: "OTHER", sure: true };
   if (YEAST_RE.test(name)) return { type: "YEAST", sure: true };
   if (HOP_RE.test(name) && !/malt|มอลต/i.test(name)) return { type: "HOP", sure: true };
+  // "Honey malt", "Cara Honey", "Cherrywood smoked malt" stay grains.
+  const malt = /malt|มอลต|\bcara/i.test(name);
+  if (!malt && HONEY_RE.test(name)) return { type: "HONEY", sure: true };
+  if (!malt && SYRUP_RE.test(name)) return { type: "SYRUP", sure: true };
+  if (!malt && FRUIT_RE.test(name) && !/peel|zest|เปลือก/i.test(name)) return { type: "FRUIT", sure: true };
   if (GRAIN_RE.test(name) && !OTHER_RE.test(name)) return { type: "GRAIN", sure: true };
   if (OTHER_RE.test(name)) return { type: "OTHER", sure: true };
   if (best && bestScore >= 0.7) return { type: best.type, sure: false };
@@ -154,6 +164,7 @@ const segmentsOf = (line: string) => line.split(/\s{3,}|\t+/).map((x) => x.trim(
 // ---- Main ----
 
 const STYLES = [
+  "Traditional Mead", "Session Mead", "Hydromel", "Sack Mead", "Melomel", "Metheglin", "Cyser", "Pyment", "Bochet", "Braggot",
   "New England IPA", "West Coast IPA", "American IPA", "English IPA", "Double IPA", "Hazy IPA", "Black IPA", "Session IPA",
   "NEIPA", "DIPA", "American Pale Ale", "English Pale Ale", "Pale Ale", "Sweet Stout", "Milk Stout", "Oatmeal Stout",
   "Imperial Stout", "Dry Stout", "Stout", "Porter", "German Pilsner", "Czech Pilsner", "Pilsner", "Helles", "Märzen",
@@ -464,6 +475,11 @@ export function parseRecipeText(text: string, known: KnownIngredient[] = []): Pa
   const style = STYLES.find((s) => new RegExp(String.raw`(^|[^a-z])${s.replace(/ /g, "\\s+")}([^a-z]|$)`, "i").test(full)) ?? null;
   if (style) checks.push({ key: "Style guessed from the text: {style}", vars: { style } });
 
+  // ---- Beer or mead: named as a mead, or honey with no grain ----
+  const isMead =
+    MEAD_RE.test(name) || MEAD_RE.test(style ?? "") || (ingredients.some((i) => i.type === "HONEY") && !ingredients.some((i) => i.type === "GRAIN"));
+  if (isMead) checks.push({ key: "Read as a mead: no mash or boil steps" });
+
   if (ingredients.length === 0) checks.push({ key: "No ingredients found — add them in the editor below" });
 
   const notesText = [
@@ -479,8 +495,9 @@ export function parseRecipeText(text: string, known: KnownIngredient[] = []): Pa
       style,
       notes: notesText || null,
       versionNotes: null,
+      kind: isMead ? ("MEAD" as const) : ("BEER" as const),
       batchSize: batch ? round(batch.value, 1) : 20,
-      boilTime,
+      boilTime: isMead ? 0 : boilTime,
       targetOg: og ? round(og.value, 3) : null,
       targetFg: fg ? round(fg.value, 3) : null,
       targetIbu: ibu ? Math.round(ibu.value) : null,
@@ -492,7 +509,7 @@ export function parseRecipeText(text: string, known: KnownIngredient[] = []): Pa
       targetMashPh: null,
       equipment: null,
       ingredients: ingredients.map(({ _order: _, ...rest }) => rest),
-      mashSteps,
+      mashSteps: isMead ? [] : mashSteps,
       fermentationSteps,
     },
     checks,

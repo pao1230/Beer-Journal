@@ -137,6 +137,37 @@ describe("sugars and lactose", () => {
   });
 });
 
+describe("honey, syrup and fruit", () => {
+  const base = { batchSize: 20, targetOg: null, efficiency: 72, trubLoss: 0, mashWaterL: null, spargeWaterL: null };
+  const yeast = ing({ type: "YEAST", unit: "pkg", amount: 1, attenuation: 80 });
+
+  it("counts honey at 100% even without grain, for a mead", () => {
+    const honey = ing({ name: "Longan honey", type: "HONEY", amount: 6, unit: "kg", stage: "FERMENTATION", potential: 1.035 });
+    const r = calcRecipe({ ...base, ingredients: [honey, yeast] });
+    // 6 kg × 2.20462 × 35 / 5.283 gal ≈ 87.6 points
+    expect((r.og! - 1) * 1000).toBeCloseTo(87.6, 1);
+    expect(r.warnings.find((w) => w.key.includes("enter a weight"))).toBeUndefined();
+    // No grain is mashed, so no equipment profile is needed.
+    const noProfile = calcRecipe({ ...base, efficiency: null, ingredients: [honey, yeast] });
+    expect(noProfile.warnings.find((w) => w.key.includes("efficiency"))).toBeUndefined();
+  });
+  it("keeps an unfermentable syrup in FG and adds fruit sugar", () => {
+    const syrup = ing({ name: "Flavour syrup", type: "SYRUP", amount: 500, unit: "g", potential: 1.035, unfermentable: true });
+    const fruit = ing({ name: "Mango", type: "FRUIT", amount: 2, unit: "kg", stage: "FERMENTATION", potential: 1.01 });
+    const without = calcRecipe({ ...base, ingredients: [paleAle, yeast] });
+    const withSyrup = calcRecipe({ ...base, ingredients: [paleAle, yeast, syrup] });
+    expect((withSyrup.fg! - without.fg!) * 1000).toBeCloseTo((withSyrup.og! - without.og!) * 1000, 6);
+    expect(calcRecipe({ ...base, ingredients: [paleAle, yeast, fruit] }).og!).toBeGreaterThan(without.og!);
+  });
+  it("warns when honey has no potential or is measured by volume", () => {
+    const noPotential = ing({ name: "Wild honey", type: "HONEY", amount: 3, unit: "kg" });
+    const byVolume = ing({ name: "Maple syrup", type: "SYRUP", amount: 1, unit: "L", potential: 1.03 });
+    const keys = calcRecipe({ ...base, ingredients: [noPotential, byVolume] }).warnings.map((w) => w.key);
+    expect(keys).toContain("No potential set for {names} — left out of OG.");
+    expect(keys).toContain("{names}: enter a weight (kg or g) to count toward OG.");
+  });
+});
+
 describe("carbonation and mash helpers", () => {
   it("matches a force-carb chart", () => {
     expect(kegPsi(4, 2.5)).toBeCloseTo(11.9, 1);

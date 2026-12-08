@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FileUp } from "lucide-react";
 import { ButtonLink, Card, Empty, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
-import { abv, fmtAbv, fmtSg } from "@/lib/brewing";
+import { abv, fmtAbv, fmtSg, kindIcon } from "@/lib/brewing";
 import { getI18n } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
@@ -26,6 +26,9 @@ export default async function RecipesPage() {
             <ButtonLink href="/recipes/import" variant="secondary">
               <FileUp className="size-4" /> {t("Import")}
             </ButtonLink>
+            <ButtonLink href="/recipes/new?kind=MEAD" variant="secondary">
+              🍯 {t("+ New mead")}
+            </ButtonLink>
             <ButtonLink href="/recipes/new">{t("+ New recipe")}</ButtonLink>
           </>
         } />
@@ -41,7 +44,10 @@ export default async function RecipesPage() {
               <Link key={r.id} href={`/recipes/${r.id}`}>
                 <Card className="h-full hover:bg-muted/50">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold">{r.name}</span>
+                    <span className="font-semibold">
+                      {r.kind === "MEAD" && <span aria-label={t("Mead")}>{kindIcon(r.kind)} </span>}
+                      {r.name}
+                    </span>
                     <span className="text-xs text-muted-foreground">v{v?.version}</span>
                   </div>
                   {r.style && <div className="text-sm text-muted-foreground">{r.style}</div>}

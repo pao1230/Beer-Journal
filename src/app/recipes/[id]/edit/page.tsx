@@ -18,6 +18,7 @@ export default async function EditRecipePage(props: PageProps<"/recipes/[id]/edi
     ? await db.recipe.findUnique({
         where: { id },
         include: {
+          _count: { select: { sessions: true } },
           versions: {
             orderBy: { version: "desc" },
             take: 1,
@@ -47,7 +48,9 @@ export default async function EditRecipePage(props: PageProps<"/recipes/[id]/edi
         stock={stock}
         cancelHref={`/recipes/${id}`}
         versionInfo={{ current: latest.version, brewed: latest._count.sessions > 0 }}
+        kindLocked={recipe._count.sessions > 0}
         initial={{
+          kind: recipe.kind,
           name: recipe.name,
           style: recipe.style ?? "",
           notes: recipe.notes ?? "",

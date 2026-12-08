@@ -13,7 +13,7 @@ import {
   fmtSg,
   labelOf,
   STATUSES,
-  STEPS,
+  stepsFor,
 } from "@/lib/brewing";
 import { PrintButton } from "./print-button";
 import { getI18n } from "@/lib/i18n/server";
@@ -119,7 +119,7 @@ export default async function PrintPage(props: PageProps<"/brews/[id]/print">) {
         </p>
       )}
 
-      {STEPS.map((def) => {
+      {stepsFor(b.recipe.kind).map((def) => {
         const s = b.steps.find((x) => x.type === def.type);
         if (!s) return null;
         const empty = !s.measurements.length && !s.notes && !s.problems.length && !s.photos.length && !s.fermentationLog.length;

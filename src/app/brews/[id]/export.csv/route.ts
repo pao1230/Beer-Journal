@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { batchLabel, daysSince, labelOf, STAGES, stepByType, STEPS } from "@/lib/brewing";
+import { batchLabel, daysSince, labelOf, STAGES, stepByType, stepsFor } from "@/lib/brewing";
 import { csvResponse, toCsv } from "@/lib/csv";
 
 /** One long table with every recorded fact about a brew, grouped by section. */
@@ -46,9 +46,10 @@ export async function GET(_req: Request, ctx: RouteContext<"/brews/[id]/export.c
         .join("; ") || null,
     ]),
   ];
-  const order = (t: string) => STEPS.findIndex((d) => d.type === t);
+  const kind = b.recipe.kind;
+  const order = (t: string) => stepsFor(kind).findIndex((d) => d.type === t);
   for (const s of [...b.steps].sort((x, y) => order(x.type) - order(y.type))) {
-    const label = stepByType(s.type).label;
+    const label = stepByType(s.type, kind).label;
     for (const m of s.measurements) rows.push(["Reading", label, m.type, m.value, m.unit, m.notes]);
     for (const l of s.fermentationLog) {
       const day = `Day ${daysSince(b.brewDate, l.date)}`;
@@ -61,7 +62,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/brews/[id]/export.c
   }
   for (const p of b.problems) {
     const detail = [p.cause && `cause: ${p.cause}`, p.action && `action: ${p.action}`, p.impact && `impact: ${p.impact}`].filter(Boolean).join("; ");
-    rows.push(["Problem", p.brewStep ? stepByType(p.brewStep.type).label : null, p.title, p.description, null, detail || null]);
+    rows.push(["Problem", p.brewStep ? stepByType(p.brewStep.type, kind).label : null, p.title, p.description, null, detail || null]);
     for (const l of p.lessons) rows.push(["Lesson", null, l.text, null, null, `from: ${p.title}`]);
   }
   for (const l of b.lessons) rows.push(["Lesson", null, l.text, null, null, l.tags.join(", ") || null]);

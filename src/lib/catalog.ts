@@ -44,7 +44,7 @@ export function missingFromCatalog(existing: Existing[], catalog: CatalogItem[] 
   );
 }
 
-export const STOCK_UNIT: Record<IngredientType, string> = { GRAIN: "kg", HOP: "g", YEAST: "pkg", WATER: "g", OTHER: "g" };
+export const STOCK_UNIT: Record<IngredientType, string> = { GRAIN: "kg", HOP: "g", YEAST: "pkg", HONEY: "kg", SYRUP: "kg", FRUIT: "kg", WATER: "g", OTHER: "g" };
 
 /** Row data for `ingredient.createMany`. */
 export function catalogRows(items: CatalogItem[]) {

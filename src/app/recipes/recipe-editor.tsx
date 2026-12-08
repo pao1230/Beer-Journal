@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Badge, Button, ButtonLink, Card, CardTitle, Field, Input, Select, Textarea } from "@/components/ui";
-import { abv, DEFAULT_STAGE, DEFAULT_UNIT, fmtAbv, fmtNum, INGREDIENT_TYPES, STAGES, UNITS } from "@/lib/brewing";
+import { abv, DEFAULT_POTENTIAL, DEFAULT_STAGE, DEFAULT_UNIT, fmtAbv, fmtNum, INGREDIENT_TYPES, KINDS, STAGES, UNITS } from "@/lib/brewing";
 import { shortages, type Stock } from "@/lib/inventory";
 import { NewIngredientsDialog, type NewItem, type NewItemResult } from "./new-ingredients-dialog";
 import { calcRecipe } from "@/lib/calc";
 import { CalcTable } from "@/components/calc-card";
 import { useI18n } from "@/lib/i18n/client";
 import type { ActionState } from "@/lib/form";
-import type { AdditionStage, IngredientType } from "@/generated/prisma/enums";
+import type { AdditionStage, BeverageKind, IngredientType } from "@/generated/prisma/enums";
 
 export type PickerIngredient = {
   id: number;
@@ -53,16 +53,30 @@ export type MashRow = { key: string; name: string; temperature: string; timeMin:
 
 export type FermentRow = { key: string; name: string; temperature: string; days: string; notes: string };
 
+type FermentPreset = { name: string; temperature: string; days: string; notes?: string };
+
 /** Quick-add buttons for the usual fermentation steps. */
-const FERMENT_PRESETS: { name: string; temperature: string; days: string; notes?: string }[] = [
-  { name: "Primary", temperature: "19", days: "7" },
-  { name: "Diacetyl rest", temperature: "21", days: "2" },
-  { name: "Dry hop", temperature: "19", days: "4" },
-  { name: "Cold crash", temperature: "3", days: "2" },
-  { name: "Carbonate", temperature: "4", days: "5", notes: "11–12 PSI" },
-];
+const FERMENT_PRESETS: Record<BeverageKind, FermentPreset[]> = {
+  BEER: [
+    { name: "Primary", temperature: "19", days: "7" },
+    { name: "Diacetyl rest", temperature: "21", days: "2" },
+    { name: "Dry hop", temperature: "19", days: "4" },
+    { name: "Cold crash", temperature: "3", days: "2" },
+    { name: "Carbonate", temperature: "4", days: "5", notes: "11–12 PSI" },
+  ],
+  MEAD: [
+    { name: "Primary", temperature: "18", days: "21", notes: "Staggered nutrients, degas daily for the first week" },
+    { name: "Secondary", temperature: "18", days: "30" },
+    { name: "Stabilize & backsweeten", temperature: "18", days: "3" },
+    { name: "Aging", temperature: "15", days: "90" },
+  ],
+};
+
+/** The first ingredient type offered in the picker. */
+const MAIN_TYPE: Record<BeverageKind, IngredientType> = { BEER: "GRAIN", MEAD: "HONEY" };
 
 export type RecipeInitial = {
+  kind: BeverageKind;
   name: string;
   style: string;
   notes: string;
@@ -100,6 +114,7 @@ export function RecipeEditor({
   cancelHref,
   stock,
   hiddenFields,
+  kindLocked,
 }: {
   action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
   initial: RecipeInitial;
@@ -110,8 +125,12 @@ export function RecipeEditor({
   /** Stock per ingredient id, for the "short in stock" list when confirming. */
   stock?: Record<number, Pick<Stock, "stockUnit" | "onHand">>;
   hiddenFields?: Record<string, string>;
+  /** Set when the recipe already has brews: their steps depend on the kind. */
+  kindLocked?: boolean;
 }) {
   const { t } = useI18n();
+  const [kind, setKind] = useState<BeverageKind>(initial.kind);
+  const isMead = kind === "MEAD";
   const [rows, setRows] = useState<IngredientRow[]>(initial.ingredients);
   const [mash, setMash] = useState<MashRow[]>(initial.mashSteps);
   const [ferment, setFerment] = useState<FermentRow[]>(initial.fermentationSteps);
@@ -129,10 +148,15 @@ export function RecipeEditor({
   const [srm, setSrm] = useState(v(initial.targetSrm));
   const [mashWater, setMashWater] = useState(v(initial.mashWaterL));
   const [spargeWater, setSpargeWater] = useState(v(initial.spargeWaterL));
-  const [pickType, setPickType] = useState<IngredientType>("GRAIN");
+  const [pickType, setPickType] = useState<IngredientType>(MAIN_TYPE[initial.kind]);
   const [pickName, setPickName] = useState("");
   const [pickAmount, setPickAmount] = useState("");
-  const [pickUnit, setPickUnit] = useState(DEFAULT_UNIT.GRAIN);
+  const [pickUnit, setPickUnit] = useState(DEFAULT_UNIT[MAIN_TYPE[initial.kind]]);
+  function choosePickType(type: IngredientType) {
+    setPickType(type);
+    setPickUnit(DEFAULT_UNIT[type]);
+    setPickName("");
+  }
 
   const byId = useMemo(() => new Map(ingredients.map((i) => [i.id, i])), [ingredients]);
   const pickable = ingredients.filter((i) => i.type === pickType && !i.isArchived);
@@ -149,12 +173,19 @@ export function RecipeEditor({
     targetOg: toNum(og),
     efficiency: selectedEquipment?.efficiency ?? null,
     trubLoss: selectedEquipment?.trubLoss ?? null,
-    mashWaterL: toNum(mashWater),
-    spargeWaterL: toNum(spargeWater),
+    mashWaterL: isMead ? null : toNum(mashWater),
+    spargeWaterL: isMead ? null : toNum(spargeWater),
     ingredients: rows.flatMap((r) => {
       const ing = r.ingredientId != null ? byId.get(r.ingredientId) : undefined;
       const specs =
-        ing ?? (r.newIngredient && { ...NO_SPECS, ...r.newIngredient.specs, name: r.newIngredient.name, type: r.newIngredient.type });
+        ing ??
+        (r.newIngredient && {
+          ...NO_SPECS,
+          ...r.newIngredient.specs,
+          potential: r.newIngredient.specs?.potential ?? DEFAULT_POTENTIAL[r.newIngredient.type] ?? null,
+          name: r.newIngredient.name,
+          type: r.newIngredient.type,
+        });
       const amount = toNum(r.amount);
       if (!specs || amount == null) return [];
       return [{ ...specs, amount, unit: r.unit, stage: r.stage, additionTime: toNum(r.additionTime) }];
@@ -254,7 +285,7 @@ export function RecipeEditor({
     })),
   );
   const serializedMash = JSON.stringify(
-    mash.map((m) => ({
+    (isMead ? [] : mash).map((m) => ({
       name: m.name.trim(),
       temperature: toNum(m.temperature) ?? 0,
       timeMin: toNum(m.timeMin) ?? 0,
@@ -280,6 +311,7 @@ export function RecipeEditor({
         return false;
       }}
     >
+      <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="ingredients" value={serializedRows} />
       <input type="hidden" name="mashSteps" value={serializedMash} />
       <input type="hidden" name="fermentationSteps" value={serializedFerment} />
@@ -299,11 +331,40 @@ export function RecipeEditor({
       <Card>
         <CardTitle>{t("Basics")}</CardTitle>
         <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t("Makes")}
+            className="sm:col-span-2"
+            hint={kindLocked ? t("Fixed once a recipe has brews — their steps depend on it.") : t("Decides the brew steps and which fields apply.")}
+          >
+            <div role="radiogroup" aria-label={t("Makes")} className="flex gap-2">
+              {KINDS.map((k) => (
+                <button
+                  key={k.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k.value}
+                  disabled={kindLocked && kind !== k.value}
+                  onClick={() => {
+                    if (kind === k.value) return;
+                    setKind(k.value);
+                    if (pickType === MAIN_TYPE[kind]) choosePickType(MAIN_TYPE[k.value]);
+                  }}
+                  className={
+                    kind === k.value
+                      ? "min-h-10 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
+                      : "min-h-10 rounded-full bg-muted px-4 text-sm hover:bg-border disabled:opacity-40 disabled:hover:bg-muted"
+                  }
+                >
+                  {k.icon} {t(k.label)}
+                </button>
+              ))}
+            </div>
+          </Field>
           <Field label={t("Recipe name")}>
-            <Input name="name" required defaultValue={initial.name} placeholder="Sweet Stout" />
+            <Input name="name" required defaultValue={initial.name} placeholder={isMead ? t("Longan Traditional Mead") : "Sweet Stout"} />
           </Field>
           <Field label={t("Style")}>
-            <Input name="style" defaultValue={initial.style} placeholder="Sweet Stout" />
+            <Input name="style" defaultValue={initial.style} placeholder={isMead ? t("Traditional mead, semi-sweet") : "Sweet Stout"} />
           </Field>
           <Field label={t("Equipment profile")}>
             <Select name="equipmentProfileId" value={equipmentId} onChange={(e) => setEquipmentId(e.target.value)}>
@@ -319,9 +380,11 @@ export function RecipeEditor({
             <Field label={t("Batch size (L)")}>
               <Input name="batchSize" type="number" step="0.1" min="0" required value={batchSize} onChange={(e) => setBatchSize(e.target.value)} />
             </Field>
-            <Field label={t("Boil time (min)")}>
-              <Input name="boilTime" type="number" step="1" min="0" defaultValue={initial.boilTime} />
-            </Field>
+            {!isMead && (
+              <Field label={t("Boil time (min)")}>
+                <Input name="boilTime" type="number" step="1" min="0" defaultValue={initial.boilTime || 60} />
+              </Field>
+            )}
           </div>
         </div>
       </Card>
@@ -330,21 +393,25 @@ export function RecipeEditor({
         <CardTitle>{t("Targets")}</CardTitle>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Field label="OG">
-            <Input name="targetOg" type="number" step="0.001" min="0.99" max="1.2" value={og} onChange={(e) => setOg(e.target.value)} placeholder="1.074" />
+            <Input name="targetOg" type="number" step="0.001" min="0.98" max="1.2" value={og} onChange={(e) => setOg(e.target.value)} placeholder={isMead ? "1.110" : "1.074"} />
           </Field>
           <Field label="FG">
-            <Input name="targetFg" type="number" step="0.001" min="0.99" max="1.2" value={fg} onChange={(e) => setFg(e.target.value)} placeholder="1.026" />
+            <Input name="targetFg" type="number" step="0.001" min="0.98" max="1.2" value={fg} onChange={(e) => setFg(e.target.value)} placeholder={isMead ? "1.010" : "1.026"} />
           </Field>
           <Field label="ABV" hint={t("Calculated from OG/FG")}>
             <div className="flex min-h-10 items-center text-sm font-semibold">{fmtAbv(targetAbv)}</div>
           </Field>
-          <Field label="IBU">
-            <Input name="targetIbu" type="number" step="1" min="0" value={ibu} onChange={(e) => setIbu(e.target.value)} />
-          </Field>
-          <Field label="SRM">
-            <Input name="targetSrm" type="number" step="1" min="0" value={srm} onChange={(e) => setSrm(e.target.value)} />
-          </Field>
-          <Field label={t("Carbonation (vol CO2)")}>
+          {!isMead && (
+            <>
+              <Field label="IBU">
+                <Input name="targetIbu" type="number" step="1" min="0" value={ibu} onChange={(e) => setIbu(e.target.value)} />
+              </Field>
+              <Field label="SRM">
+                <Input name="targetSrm" type="number" step="1" min="0" value={srm} onChange={(e) => setSrm(e.target.value)} />
+              </Field>
+            </>
+          )}
+          <Field label={t("Carbonation (vol CO2)")} hint={isMead ? t("Leave empty for a still mead") : undefined}>
             <Input name="targetCarbonation" type="number" step="0.1" min="0" defaultValue={v(initial.targetCarbonation)} />
           </Field>
         </div>
@@ -356,12 +423,7 @@ export function RecipeEditor({
           <Select
             aria-label={t("Type")}
             value={pickType}
-            onChange={(e) => {
-              const t = e.target.value as IngredientType;
-              setPickType(t);
-              setPickUnit(DEFAULT_UNIT[t]);
-              setPickName("");
-            }}
+            onChange={(e) => choosePickType(e.target.value as IngredientType)}
           >
             {INGREDIENT_TYPES.map((x) => (
               <option key={x.value} value={x.value}>
@@ -487,43 +549,45 @@ export function RecipeEditor({
 
       <Card>
         <CardTitle>{t("Calculated (live)")}</CardTitle>
-        <CalcTable calc={calc} targets={{ og: toNum(og), fg: toNum(fg), ibu: toNum(ibu), srm: toNum(srm) }} />
+        <CalcTable calc={calc} kind={kind} targets={{ og: toNum(og), fg: toNum(fg), ibu: toNum(ibu), srm: toNum(srm) }} />
       </Card>
 
-      <Card>
-        <CardTitle
-          action={
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setMash((m) => [...m, { key: newKey(), name: "", temperature: "", timeMin: "" }])}
-            >
-              {t("+ Step")}
-            </Button>
-          }
-        >
-          {t("Mash schedule")}
-        </CardTitle>
-        {mash.length === 0 && <p className="text-sm text-muted-foreground">{t("No mash steps (extract brew?).")}</p>}
-        <ol className="flex flex-col gap-2">
-          {mash.map((m, idx) => (
-            <li key={m.key} className="grid grid-cols-[1.5rem_1fr_5rem_5rem_auto] items-center gap-2">
-              <span className="text-sm text-muted-foreground">{idx + 1}.</span>
-              <Input aria-label={t("Step name")} placeholder={t("Saccharification")} required value={m.name} onChange={(e) => updateMash(m.key, { name: e.target.value })} />
-              <Input aria-label={t("Temperature °C")} type="number" step="0.1" placeholder="°C" required value={m.temperature} onChange={(e) => updateMash(m.key, { temperature: e.target.value })} />
-              <Input aria-label={t("Time min")} type="number" step="1" placeholder={t("min")} required value={m.timeMin} onChange={(e) => updateMash(m.key, { timeMin: e.target.value })} />
-              <Button type="button" variant="ghost" aria-label={t("Remove step")} onClick={() => setMash((list) => list.filter((x) => x.key !== m.key))}>
-                <Trash2 className="size-4" />
+      {!isMead && (
+        <Card>
+          <CardTitle
+            action={
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setMash((m) => [...m, { key: newKey(), name: "", temperature: "", timeMin: "" }])}
+              >
+                {t("+ Step")}
               </Button>
-            </li>
-          ))}
-        </ol>
-      </Card>
+            }
+          >
+            {t("Mash schedule")}
+          </CardTitle>
+          {mash.length === 0 && <p className="text-sm text-muted-foreground">{t("No mash steps (extract brew?).")}</p>}
+          <ol className="flex flex-col gap-2">
+            {mash.map((m, idx) => (
+              <li key={m.key} className="grid grid-cols-[1.5rem_1fr_5rem_5rem_auto] items-center gap-2">
+                <span className="text-sm text-muted-foreground">{idx + 1}.</span>
+                <Input aria-label={t("Step name")} placeholder={t("Saccharification")} required value={m.name} onChange={(e) => updateMash(m.key, { name: e.target.value })} />
+                <Input aria-label={t("Temperature °C")} type="number" step="0.1" placeholder="°C" required value={m.temperature} onChange={(e) => updateMash(m.key, { temperature: e.target.value })} />
+                <Input aria-label={t("Time min")} type="number" step="1" placeholder={t("min")} required value={m.timeMin} onChange={(e) => updateMash(m.key, { timeMin: e.target.value })} />
+                <Button type="button" variant="ghost" aria-label={t("Remove step")} onClick={() => setMash((list) => list.filter((x) => x.key !== m.key))}>
+                  <Trash2 className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
 
       <Card>
-        <CardTitle>{t("Fermentation & conditioning")}</CardTitle>
+        <CardTitle>{isMead ? t("Fermentation & aging") : t("Fermentation & conditioning")}</CardTitle>
         <div className="mb-3 flex flex-wrap gap-1.5">
-          {FERMENT_PRESETS.map((p) => (
+          {FERMENT_PRESETS[kind].map((p) => (
             <Button
               key={p.name}
               type="button"
@@ -572,7 +636,11 @@ export function RecipeEditor({
         {fermentDays > 0 && (
           <p className="mt-2 text-xs text-muted-foreground">{t("About {n} days from brew day to ready.", { n: fmtNum(fermentDays) })}</p>
         )}
-        <p className="mt-1 text-xs text-muted-foreground">{t("Dry hop amounts go in the ingredient list with stage Dry hop and the day to add them.")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {isMead
+            ? t("Nutrients and fruit go in the ingredient list with stage Fermentation; note the day to add them.")
+            : t("Dry hop amounts go in the ingredient list with stage Dry hop and the day to add them.")}
+        </p>
       </Card>
 
       <Card>
@@ -586,18 +654,24 @@ export function RecipeEditor({
               <option value="Bottled">{t("Bottled")}</option>
             </Select>
           </Field>
-          <Field label={t("Mash water (L)")}>
-            <Input name="mashWaterL" type="number" step="0.1" min="0" value={mashWater} onChange={(e) => setMashWater(e.target.value)} />
-          </Field>
-          <Field label={t("Sparge water (L)")}>
-            <Input name="spargeWaterL" type="number" step="0.1" min="0" value={spargeWater} onChange={(e) => setSpargeWater(e.target.value)} />
-          </Field>
-          <Field label={t("Target mash pH")}>
-            <Input name="targetMashPh" type="number" step="0.01" min="0" max="14" defaultValue={v(initial.targetMashPh)} />
-          </Field>
+          {!isMead && (
+            <>
+              <Field label={t("Mash water (L)")}>
+                <Input name="mashWaterL" type="number" step="0.1" min="0" value={mashWater} onChange={(e) => setMashWater(e.target.value)} />
+              </Field>
+              <Field label={t("Sparge water (L)")}>
+                <Input name="spargeWaterL" type="number" step="0.1" min="0" value={spargeWater} onChange={(e) => setSpargeWater(e.target.value)} />
+              </Field>
+              <Field label={t("Target mash pH")}>
+                <Input name="targetMashPh" type="number" step="0.01" min="0" max="14" defaultValue={v(initial.targetMashPh)} />
+              </Field>
+            </>
+          )}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          {t("Water salts (CaCl2, NaHCO3, …) go in the ingredient list as “Water agent” with stage Mash or Sparge.")}
+          {isMead
+            ? t("Use chlorine-free water: chlorine and chloramine stress the yeast in a long mead ferment.")
+            : t("Water salts (CaCl2, NaHCO3, …) go in the ingredient list as “Water agent” with stage Mash or Sparge.")}
         </p>
       </Card>
 

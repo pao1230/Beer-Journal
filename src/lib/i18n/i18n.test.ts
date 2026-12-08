@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { localeFromAcceptLanguage, translate } from "./core";
 import { th } from "./th";
-import { gravityWarnings, INGREDIENT_TYPES, PACKAGING_METHODS, STAGES, STATUSES, STEPS, tempWarning } from "@/lib/brewing";
+import { BEER_STEPS, gravityWarnings, INGREDIENT_TYPES, KINDS, MEAD_STEPS, PACKAGING_METHODS, STAGES, STATUSES, tempWarning } from "@/lib/brewing";
 import { PRIMING_SUGARS, WATER_SALTS } from "@/lib/calc";
 
 describe("translate", () => {
@@ -93,8 +93,8 @@ describe("Thai translations", () => {
       "Stock count",
       "Used in brew",
       ...PACKAGING_METHODS,
-      ...[INGREDIENT_TYPES, STAGES, STATUSES, STEPS].flat().map((x) => x.label),
-      ...STEPS.flatMap((s) => s.presets.map((p) => p.type)).filter((k) => !UNTRANSLATED.has(k)),
+      ...[INGREDIENT_TYPES, STAGES, STATUSES, BEER_STEPS, MEAD_STEPS, KINDS].flat().map((x) => x.label),
+      ...[...BEER_STEPS, ...MEAD_STEPS].flatMap((s) => s.presets.map((p) => p.type)).filter((k) => !UNTRANSLATED.has(k)),
       ...Object.values(WATER_SALTS).map((s) => s.label),
       ...Object.values(PRIMING_SUGARS).map((s) => s.label),
     ];

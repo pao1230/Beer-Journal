@@ -80,16 +80,19 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
   const srm = data.targetSrm ?? calc.srm;
   const at = (...stages: RecipeDataIngredient["stage"][]) => data.ingredients.filter((i) => stages.includes(i.stage));
 
-  const grains = data.ingredients.filter((i) => i.type === "GRAIN");
+  const mead = data.kind === "MEAD";
+  // Mead lists its honey and syrups where a beer lists its grain bill.
+  const mainTypes: string[] = mead ? ["HONEY", "SYRUP"] : ["GRAIN"];
+  const grains = data.ingredients.filter((i) => mainTypes.includes(i.type));
   const grainKg = grains.reduce((sum, g) => sum + (toKg(g.amount, g.unit) ?? 0), 0);
   const yeasts = data.ingredients.filter((i) => i.type === "YEAST");
-  const others = data.ingredients.filter((i) => i.type === "WATER" || i.type === "OTHER");
+  const others = data.ingredients.filter((i) => ![...mainTypes, "YEAST", ...(mead ? [] : ["HOP"])].includes(i.type));
   const hopTotals = new Map<string, number>();
   for (const h of data.ingredients.filter((i) => i.type === "HOP")) {
     const g = grams(h);
     if (g != null) hopTotals.set(h.name, (hopTotals.get(h.name) ?? 0) + g);
   }
-  const allGrain = grains.some((g) => g.stage === "MASH");
+  const allGrain = !mead && grains.some((g) => g.stage === "MASH");
 
   // Mash: first step gets the strike temperature.
   const ratio = data.mashWaterL != null && grainKg > 0 ? data.mashWaterL / grainKg : null;
@@ -119,7 +122,7 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
     const start = out.at(-1)?.end ?? 0;
     return [...out, { ...f, start, end: start + (f.days ?? 0) }];
   }, []);
-  const dayAdds = at("DRY_HOP", "FERMENTATION").filter((i) => i.type !== "YEAST");
+  const dayAdds = at("DRY_HOP", "FERMENTATION").filter((i) => i.type !== "YEAST" && !(mead && mainTypes.includes(i.type)));
   const addsFor = (start: number, end: number, last: boolean) =>
     dayAdds.filter((i) => i.additionTime != null && i.additionTime >= start && (i.additionTime < end || (last && i.additionTime >= end)));
   const unplaced = plan.length ? dayAdds.filter((i) => i.additionTime == null) : dayAdds;
@@ -133,10 +136,10 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
   const shown = [
     ["grain", true],
     ["yeast", true],
-    ["hops", true],
+    ["hops", !mead],
     ["others", others.length > 0],
     ["water", true],
-    ["schedule", true],
+    ["schedule", !mead],
     ["ferment", showFerment],
     ["keg", show("keg") && co2 != null],
     ["serving", show("serving") && co2 != null],
@@ -158,7 +161,7 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
         <div className="min-w-0">
           <h1 className="text-2xl leading-tight font-bold">{data.name}</h1>
           <p className="text-stone-600">
-            {[data.style, allGrain ? "All-Grain" : null, `v${version}`].filter(Boolean).join(" · ")}
+            {[data.style, mead ? P("Mead") : null, allGrain ? "All-Grain" : null, `v${version}`].filter(Boolean).join(" · ")}
             {scaledFrom != null && ` · ${P("scaled from {n} L", { n: fmtNum(scaledFrom) })}`}
           </p>
         </div>
@@ -168,14 +171,18 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
         </div>
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6 print:grid-cols-6">
+      <dl className={`mt-3 grid grid-cols-3 gap-2 ${mead ? "sm:grid-cols-4 print:grid-cols-4" : "sm:grid-cols-6 print:grid-cols-6"}`}>
         {[
           ["Original gravity", fmtSg(og)],
           ["Final gravity", fmtSg(fg)],
           ["ABV", og != null && fg != null ? `${abv(og, fg)!.toFixed(1)}%` : "–"],
-          ["Bitterness", ibu != null ? `${Math.round(ibu)} IBU` : "–"],
-          ["Color", srm != null ? `${Math.round(srm)} SRM` : "–"],
-          ["Carbonation", co2 != null ? `${fmtNum(co2)} vol` : "–"],
+          ...(mead
+            ? []
+            : [
+                ["Bitterness", ibu != null ? `${Math.round(ibu)} IBU` : "–"],
+                ["Color", srm != null ? `${Math.round(srm)} SRM` : "–"],
+              ]),
+          ["Carbonation", co2 != null ? `${fmtNum(co2)} vol` : mead ? P("Still") : "–"],
         ].map(([k, v]) => (
           <div key={k} className="rounded border border-stone-200 bg-stone-50 px-2 py-1.5">
             <dt className="text-[9px] tracking-wide text-stone-500 uppercase">{L(k)}</dt>
@@ -205,7 +212,7 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
 
       <div className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 print:grid-cols-2">
         <section>
-          <H n={num("grain")}>{L("Malts & grains")}</H>
+          <H n={num("grain")}>{mead ? L("Honey & sugars") : L("Malts & grains")}</H>
           <table className="w-full tabular-nums">
             <thead className="text-left text-[10px] text-stone-500">
               <tr>
@@ -222,7 +229,7 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
                     <td className="py-0.5 pr-2">
                       {brewDay && <Box />}
                       {g.name}
-                      {g.stage !== "MASH" && <span className="text-stone-500"> · {P(g.stage === "BOIL" ? "Boil" : "Kettle")}</span>}
+                      {!mead && g.stage !== "MASH" && <span className="text-stone-500"> · {P(g.stage === "BOIL" ? "Boil" : "Kettle")}</span>}
                     </td>
                     <td className="text-right">{kg != null && grainKg > 0 ? `${Math.round((kg / grainKg) * 100)}%` : ""}</td>
                     <td className="text-right whitespace-nowrap">{amountText(g)}</td>
@@ -236,7 +243,7 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
               )}
               {grains.length > 1 && (
                 <tr className="border-t border-stone-300 font-semibold">
-                  <td>{L("Total grain")}</td>
+                  <td>{mead ? L("Total honey & sugars") : L("Total grain")}</td>
                   <td />
                   <td className="text-right">{fmtNum(r1(grainKg * 100) / 100, "kg")}</td>
                 </tr>
@@ -262,21 +269,23 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
               {yeasts.length === 0 && <li className="text-stone-500">–</li>}
             </ul>
           </section>
-          <section>
-            <H n={num("hops")}>{L("Total hops")}</H>
-            <ul>
-              {[...hopTotals].map(([name, g]) => (
-                <li key={name} className="flex justify-between gap-2">
-                  <span>{name}</span>
-                  <span className="tabular-nums">{fmtNum(r1(g), "g")}</span>
-                </li>
-              ))}
-              {hopTotals.size === 0 && <li className="text-stone-500">–</li>}
-            </ul>
-          </section>
+          {!mead && (
+            <section>
+              <H n={num("hops")}>{L("Total hops")}</H>
+              <ul>
+                {[...hopTotals].map(([name, g]) => (
+                  <li key={name} className="flex justify-between gap-2">
+                    <span>{name}</span>
+                    <span className="tabular-nums">{fmtNum(r1(g), "g")}</span>
+                  </li>
+                ))}
+                {hopTotals.size === 0 && <li className="text-stone-500">–</li>}
+              </ul>
+            </section>
+          )}
           {others.length > 0 && (
             <section>
-              <H n={num("others")}>{L("Water salts & other additions")}</H>
+              <H n={num("others")}>{L("Honey, syrup, fruit & other additions")}</H>
               <ul>
                 {others.map((o, idx) => (
                   <li key={idx} className="flex justify-between gap-2">
@@ -296,105 +305,122 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
 
       <section className="mt-4">
         <H n={num("water")}>{L("Water & volumes")}</H>
-        <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2 print:grid-cols-2">
-          <li>
-            • {L("Mash water")}: <b>{fmtNum(data.mashWaterL, "L")}</b>
-            {ratio != null && <span className="text-stone-500"> ({fmtNum(r1(ratio))} L/kg)</span>}
-            {strike != null && (
-              <div className="pl-3 text-stone-600">
-                {P("Strike water ≈ {t}°C (grain at {g}°C)", { t: Math.round(strike), g: GRAIN_TEMP_C })}
-              </div>
-            )}
-          </li>
-          <li>
-            • {L("Pre-boil volume")}: <b>{preBoilL != null ? `${r1(preBoilL)} L` : "–"}</b>
-          </li>
-          <li>
-            • {L("Sparge water")}: <b>{fmtNum(data.spargeWaterL, "L")}</b>
-            {data.spargeWaterL != null && <div className="pl-3 text-stone-600">{P("Sparge at 75–78°C")}</div>}
-          </li>
-          <li>
-            • {L("Into fermenter")}: <b>{fmtNum(data.batchSize, "L")}</b>
-          </li>
-          {(data.waterSource || data.targetMashPh != null) && (
+        {mead ? (
+          <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2 print:grid-cols-2">
+            <li>
+              • {L("Into fermenter")}: <b>{fmtNum(data.batchSize, "L")}</b>
+            </li>
             <li>
               • {L("Water source")}: <b>{data.waterSource ?? "–"}</b>
-              {data.targetMashPh != null && <span> · {P("target mash pH {n}", { n: data.targetMashPh })}</span>}
             </li>
-          )}
-        </ul>
+            <li className="sm:col-span-2 print:col-span-2 text-stone-600">
+              {P("Dissolve the honey in part of the water, top up to volume, then take the OG before pitching.")}
+            </li>
+          </ul>
+        ) : (
+          <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2 print:grid-cols-2">
+            <li>
+              • {L("Mash water")}: <b>{fmtNum(data.mashWaterL, "L")}</b>
+              {ratio != null && <span className="text-stone-500"> ({fmtNum(r1(ratio))} L/kg)</span>}
+              {strike != null && (
+                <div className="pl-3 text-stone-600">
+                  {P("Strike water ≈ {t}°C (grain at {g}°C)", { t: Math.round(strike), g: GRAIN_TEMP_C })}
+                </div>
+              )}
+            </li>
+            <li>
+              • {L("Pre-boil volume")}: <b>{preBoilL != null ? `${r1(preBoilL)} L` : "–"}</b>
+            </li>
+            <li>
+              • {L("Sparge water")}: <b>{fmtNum(data.spargeWaterL, "L")}</b>
+              {data.spargeWaterL != null && <div className="pl-3 text-stone-600">{P("Sparge at 75–78°C")}</div>}
+            </li>
+            <li>
+              • {L("Into fermenter")}: <b>{fmtNum(data.batchSize, "L")}</b>
+            </li>
+            {(data.waterSource || data.targetMashPh != null) && (
+              <li>
+                • {L("Water source")}: <b>{data.waterSource ?? "–"}</b>
+                {data.targetMashPh != null && <span> · {P("target mash pH {n}", { n: data.targetMashPh })}</span>}
+              </li>
+            )}
+          </ul>
+        )}
       </section>
 
-      <section className="mt-4">
-        <H n={num("schedule")}>{L("Mash & boil schedule")}</H>
-        <table className="w-full">
-          <thead className="text-left text-[10px] text-stone-500">
-            <tr>
-              <th className="w-[28%] font-medium">{L("Step")}</th>
-              <th className="w-[24%] font-medium">{L("Time / temperature")}</th>
-              <th className="font-medium">{L("What to do")}</th>
-              {brewDay && <th className="w-[16%] font-medium">{L("Actual")}</th>}
-            </tr>
-          </thead>
-          <tbody className="align-top">
-            {data.mashSteps.map((m, idx) => {
-              const adds = idx === 0 ? at("MASH").filter((i) => i.type !== "GRAIN") : [];
-              return (
-                <tr key={`m${idx}`} className="border-t border-stone-100">
+      {!mead && (
+        <section className="mt-4">
+          <H n={num("schedule")}>{L("Mash & boil schedule")}</H>
+          <table className="w-full">
+            <thead className="text-left text-[10px] text-stone-500">
+              <tr>
+                <th className="w-[28%] font-medium">{L("Step")}</th>
+                <th className="w-[24%] font-medium">{L("Time / temperature")}</th>
+                <th className="font-medium">{L("What to do")}</th>
+                {brewDay && <th className="w-[16%] font-medium">{L("Actual")}</th>}
+              </tr>
+            </thead>
+            <tbody className="align-top">
+              {data.mashSteps.map((m, idx) => {
+                const adds = idx === 0 ? at("MASH").filter((i) => i.type !== "GRAIN") : [];
+                return (
+                  <tr key={`m${idx}`} className="border-t border-stone-100">
+                    <td className="py-1 pr-2 font-medium">
+                      {brewDay && <Box />}
+                      {m.name}
+                    </td>
+                    <td className="pr-2 tabular-nums">
+                      {m.temperature}°C · {m.timeMin} min
+                    </td>
+                    <td className="pr-2">{adds.length > 0 && `${P("Add")}: ${joinAdds(adds)}`}</td>
+                    {brewDay && (
+                      <td>
+                        <Blank w="w-10" />
+                        °C
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+              {at("SPARGE").length > 0 && (
+                <tr className="border-t border-stone-100">
                   <td className="py-1 pr-2 font-medium">
                     {brewDay && <Box />}
-                    {m.name}
+                    {P("Sparge")}
                   </td>
-                  <td className="pr-2 tabular-nums">
-                    {m.temperature}°C · {m.timeMin} min
-                  </td>
-                  <td className="pr-2">{adds.length > 0 && `${P("Add")}: ${joinAdds(adds)}`}</td>
-                  {brewDay && (
-                    <td>
-                      <Blank w="w-10" />
-                      °C
-                    </td>
-                  )}
+                  <td />
+                  <td className="pr-2">{`${P("Add")}: ${joinAdds(at("SPARGE"))}`}</td>
+                  {brewDay && <td />}
                 </tr>
-              );
-            })}
-            {at("SPARGE").length > 0 && (
-              <tr className="border-t border-stone-100">
-                <td className="py-1 pr-2 font-medium">
-                  {brewDay && <Box />}
-                  {P("Sparge")}
-                </td>
-                <td />
-                <td className="pr-2">{`${P("Add")}: ${joinAdds(at("SPARGE"))}`}</td>
-                {brewDay && <td />}
-              </tr>
-            )}
-            {[...boilGroups.values()].map((g, idx) => (
-              <tr key={`b${idx}`} className="border-t border-stone-100">
-                <td className="py-1 pr-2 font-medium">
-                  {brewDay && <Box />}
-                  {g.title}
-                </td>
-                <td className="pr-2">{g.when}</td>
-                <td className="pr-2">{joinAdds(g.items)}</td>
-                {brewDay && <td />}
-              </tr>
-            ))}
-            {boilGroups.size === 0 && (
-              <tr className="border-t border-stone-100">
-                <td className="py-1 font-medium">{P("Boil")}</td>
-                <td>{data.boilTime} min</td>
-                <td />
-                {brewDay && <td />}
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
+              )}
+              {[...boilGroups.values()].map((g, idx) => (
+                <tr key={`b${idx}`} className="border-t border-stone-100">
+                  <td className="py-1 pr-2 font-medium">
+                    {brewDay && <Box />}
+                    {g.title}
+                  </td>
+                  <td className="pr-2">{g.when}</td>
+                  <td className="pr-2">{joinAdds(g.items)}</td>
+                  {brewDay && <td />}
+                </tr>
+              ))}
+              {boilGroups.size === 0 && (
+                <tr className="border-t border-stone-100">
+                  <td className="py-1 font-medium">{P("Boil")}</td>
+                  <td>{data.boilTime} min</td>
+                  <td />
+                  {brewDay && <td />}
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </section>
+
+      )}
 
       {showFerment && (
         <section className="mt-4">
-          <H n={num("ferment")}>{L("Fermentation & dry hopping")}</H>
+          <H n={num("ferment")}>{mead ? L("Fermentation & aging") : L("Fermentation & dry hopping")}</H>
           {plan.length > 0 ? (
             <table className="w-full">
               <thead className="text-left text-[10px] text-stone-500">

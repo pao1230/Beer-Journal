@@ -1,18 +1,39 @@
 import type {
   AdditionStage,
+  BeverageKind,
   BrewStatus,
   IngredientType,
   StepType,
 } from "@/generated/prisma/enums";
 import { UserError } from "@/lib/user-error";
 
+export const KINDS: { value: BeverageKind; label: string; icon: string }[] = [
+  { value: "BEER", label: "Beer", icon: "🍺" },
+  { value: "MEAD", label: "Mead", icon: "🍯" },
+];
+
+export function kindIcon(kind: BeverageKind) {
+  return KINDS.find((k) => k.value === kind)?.icon ?? "🍺";
+}
+
 export const INGREDIENT_TYPES: { value: IngredientType; label: string }[] = [
   { value: "GRAIN", label: "Grain" },
   { value: "HOP", label: "Hop" },
   { value: "YEAST", label: "Yeast" },
+  { value: "HONEY", label: "Honey" },
+  { value: "SYRUP", label: "Syrup" },
+  { value: "FRUIT", label: "Fruit" },
   { value: "WATER", label: "Water agent" },
   { value: "OTHER", label: "Other" },
 ];
+
+/** Types that can add gravity, so they get a potential (SG) field and count toward OG. */
+export const GRAVITY_TYPES: IngredientType[] = ["GRAIN", "HONEY", "SYRUP", "FRUIT", "OTHER"];
+/** Types that may be marked unfermentable (lactose, maltodextrin, some flavour syrups). */
+export const UNFERMENTABLE_TYPES: IngredientType[] = ["SYRUP", "OTHER"];
+
+/** Potential for a new ingredient of this type when none is given: honey is consistent enough to assume. */
+export const DEFAULT_POTENTIAL: Partial<Record<IngredientType, number>> = { HONEY: 1.035 };
 
 export const STAGES: { value: AdditionStage; label: string }[] = [
   { value: "MASH", label: "Mash" },
@@ -28,6 +49,11 @@ export const DEFAULT_STAGE: Record<IngredientType, AdditionStage> = {
   GRAIN: "MASH",
   HOP: "BOIL",
   YEAST: "FERMENTATION",
+  // Honey and fruit usually go straight into the fermenter (mead must, fruit additions);
+  // syrups (candi, maple, golden) usually go into the boil.
+  HONEY: "FERMENTATION",
+  SYRUP: "BOIL",
+  FRUIT: "FERMENTATION",
   WATER: "MASH",
   OTHER: "BOIL",
 };
@@ -38,6 +64,9 @@ export const DEFAULT_UNIT: Record<IngredientType, string> = {
   GRAIN: "kg",
   HOP: "g",
   YEAST: "pkg",
+  HONEY: "kg",
+  SYRUP: "kg",
+  FRUIT: "kg",
   WATER: "g",
   OTHER: "g",
 };
@@ -47,18 +76,21 @@ export const STATUSES: { value: BrewStatus; label: string }[] = [
   { value: "BREWING", label: "Brewing" },
   { value: "FERMENTING", label: "Fermenting" },
   { value: "CONDITIONING", label: "Conditioning" },
+  { value: "AGING", label: "Aging" },
   { value: "COMPLETED", label: "Completed" },
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
 export type MeasurementPreset = { type: string; unit?: string; step?: string };
 
-export const STEPS: {
+export type StepDef = {
   type: StepType;
   slug: string;
   label: string;
   presets: MeasurementPreset[];
-}[] = [
+};
+
+export const BEER_STEPS: StepDef[] = [
   {
     type: "WATER_PREP",
     slug: "water-prep",
@@ -132,23 +164,97 @@ export const STEPS: {
   },
 ];
 
-export const PACKAGING_METHODS = ["Bottle-condition", "Keg (force carb)", "Keg (natural)", "Other"];
+const PACKAGING_STEP = BEER_STEPS.find((s) => s.type === "PACKAGING")!;
 
-export function stepBySlug(slug: string) {
-  return STEPS.find((s) => s.slug === slug);
+/** Mead: no mash or boil. Honey goes into the must, then a long primary, racking, stabilizing and aging. */
+export const MEAD_STEPS: StepDef[] = [
+  {
+    type: "MUST_PREP",
+    slug: "must",
+    label: "Must Preparation",
+    presets: [
+      { type: "Must volume", unit: "L", step: "0.1" },
+      { type: "Must SG", step: "0.001" },
+      { type: "Must pH", step: "0.01" },
+      { type: "Pitch temp", unit: "°C", step: "0.1" },
+    ],
+  },
+  {
+    type: "FERMENTATION",
+    slug: "fermentation",
+    label: "Primary Fermentation",
+    presets: [
+      { type: "Ferment temp", unit: "°C", step: "0.1" },
+      { type: "Nutrient total", unit: "g", step: "0.1" },
+      { type: "1/3 sugar break SG", step: "0.001" },
+    ],
+  },
+  {
+    type: "RACKING",
+    slug: "racking",
+    label: "Racking / Secondary",
+    presets: [
+      { type: "Racked volume", unit: "L", step: "0.1" },
+      { type: "Racking SG", step: "0.001" },
+      { type: "Secondary temp", unit: "°C", step: "0.1" },
+    ],
+  },
+  {
+    type: "STABILIZING",
+    slug: "stabilizing",
+    label: "Stabilize & Backsweeten",
+    presets: [
+      { type: "Potassium metabisulfite", unit: "g", step: "0.01" },
+      { type: "Potassium sorbate", unit: "g", step: "0.01" },
+      { type: "Backsweetening honey", unit: "g", step: "1" },
+      { type: "SG after backsweetening", step: "0.001" },
+    ],
+  },
+  {
+    type: "AGING",
+    slug: "aging",
+    label: "Aging",
+    presets: [
+      { type: "Aging temp", unit: "°C", step: "0.1" },
+      { type: "Aging SG", step: "0.001" },
+      { type: "Aging pH", step: "0.01" },
+    ],
+  },
+  // Same as beer, plus the final gravity: most meads are still and finish at a chosen sweetness.
+  { ...PACKAGING_STEP, presets: [...PACKAGING_STEP.presets.slice(0, 1), { type: "Final SG", step: "0.001" }, ...PACKAGING_STEP.presets.slice(1)] },
+];
+
+export function stepsFor(kind: BeverageKind) {
+  return kind === "MEAD" ? MEAD_STEPS : BEER_STEPS;
 }
 
-export function stepByType(type: StepType) {
-  return STEPS.find((s) => s.type === type)!;
+export const PACKAGING_METHODS = ["Bottle-condition", "Keg (force carb)", "Keg (natural)", "Other"];
+
+/** Steps of several kinds in one list (e.g. comparing a beer with a mead), each type once. */
+export function stepsForKinds(kinds: BeverageKind[]) {
+  return [...new Map(kinds.flatMap((k) => stepsFor(k)).map((d) => [d.type, d])).values()];
+}
+
+export function stepBySlug(slug: string, kind: BeverageKind) {
+  return stepsFor(kind).find((s) => s.slug === slug);
+}
+
+/** The step's definition for this kind; steps only one kind has are found without it. */
+export function stepByType(type: StepType, kind: BeverageKind = "BEER") {
+  return stepsFor(kind).find((s) => s.type === type) ?? [...BEER_STEPS, ...MEAD_STEPS].find((s) => s.type === type)!;
 }
 
 export function labelOf<T extends string>(list: { value: T; label: string }[], value: T) {
   return list.find((i) => i.value === value)?.label ?? value;
 }
 
+/**
+ * ABV from gravities with the "advanced" formula, which stays accurate for strong beers and
+ * meads (OG 1.100+), where (OG − FG) × 131.25 reads up to ~2 ABV points too low.
+ */
 export function abv(og: number | null | undefined, fg: number | null | undefined) {
   if (og == null || fg == null) return null;
-  return (og - fg) * 131.25;
+  return ((76.08 * (og - fg)) / (1.775 - og)) * (fg / 0.794);
 }
 
 export function fmtSg(sg: number | null | undefined) {
@@ -239,7 +345,8 @@ export function tempWarning(label: string, target: number, actual: number): Devi
 /** Returns an error if the gravity pair is impossible, otherwise null. */
 export function validateGravity(og: number | null, fg: number | null, names: [og: string, fg: string] = ["OG", "FG"]) {
   for (const [name, value] of [[names[0], og], [names[1], fg]] as const) {
-    if (value != null && (value < 0.99 || value > 1.2)) {
+    // Dry meads and wines can finish below 0.990.
+    if (value != null && (value < 0.98 || value > 1.2)) {
       return new UserError("{name} {value} looks wrong — expected e.g. 1.050", { name, value });
     }
   }

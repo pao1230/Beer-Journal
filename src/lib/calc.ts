@@ -1,4 +1,5 @@
 import type { AdditionStage, IngredientType } from "@/generated/prisma/enums";
+import { abv, GRAVITY_TYPES } from "@/lib/brewing";
 
 const LB_PER_KG = 2.20462;
 const GAL_PER_L = 0.264172;
@@ -80,12 +81,13 @@ export function moreySrm(mcu: number) {
 
 /**
  * Gravity points (points · lb, i.e. per gallon) at 100% extraction. Mashed ingredients go
- * through the mash and lose efficiency; sugars and lactose added to the kettle don't.
+ * through the mash and lose efficiency; honey, syrups, fruit, sugars and lactose added to the
+ * kettle or fermenter don't.
  */
 function gravityUnits(ingredients: CalcIngredient[]) {
   const out = { mash: 0, kettle: 0, unfermentableMash: 0, unfermentableKettle: 0 };
   for (const i of ingredients) {
-    if ((i.type !== "GRAIN" && i.type !== "OTHER") || i.potential == null) continue;
+    if (i.type == null || !GRAVITY_TYPES.includes(i.type) || i.potential == null) continue;
     const kg = toKg(i.amount, i.unit);
     if (kg == null) continue;
     const gu = (i.potential - 1) * 1000 * kg * LB_PER_KG;
@@ -108,16 +110,24 @@ export function calcRecipe(input: CalcInput) {
   const gal = input.batchSize * GAL_PER_L;
   const grains = input.ingredients.filter((i) => i.type === "GRAIN");
 
-  const missingPotential = grains.filter((g) => g.potential == null).map((g) => g.name);
+  const sugars = input.ingredients.filter((i) => i.type === "GRAIN" || i.type === "HONEY" || i.type === "SYRUP");
+  const missingPotential = sugars.filter((g) => g.potential == null).map((g) => g.name);
   if (missingPotential.length) {
     warnings.push({ key: "No potential set for {names} — left out of OG.", vars: { names: missingPotential.join(", ") } });
   }
+  const notWeighed = input.ingredients
+    .filter((i) => i.type != null && GRAVITY_TYPES.includes(i.type) && i.potential != null && toKg(i.amount, i.unit) == null)
+    .map((i) => i.name);
+  if (notWeighed.length) {
+    warnings.push({ key: "{names}: enter a weight (kg or g) to count toward OG.", vars: { names: notWeighed.join(", ") } });
+  }
   const efficiency = input.efficiency ?? DEFAULT_EFFICIENCY;
-  if (input.efficiency == null) {
+  const gu = gravityUnits(input.ingredients);
+  // Only grain recipes depend on efficiency; a mead doesn't need an equipment profile.
+  if (input.efficiency == null && input.ingredients.some((i) => i.type === "GRAIN")) {
     warnings.push({ key: "No equipment profile, so {n}% efficiency is assumed.", vars: { n: DEFAULT_EFFICIENCY } });
   }
 
-  const gu = gravityUnits(input.ingredients);
   const unfermentablePts = gal > 0 ? (gu.unfermentableMash * (efficiency / 100) + gu.unfermentableKettle) / gal / 1000 : 0;
   const totalGu = gu.mash * (efficiency / 100) + gu.kettle;
   const og = totalGu > 0 && gal > 0 ? 1 + totalGu / gal / 1000 : null;
@@ -154,7 +164,7 @@ export function calcRecipe(input: CalcInput) {
   }
   const srm = anyColor && gal > 0 ? moreySrm(mcu) : null;
 
-  return { og, fg, abv: og != null && fg != null ? (og - fg) * 131.25 : null, ibu, srm, efficiency, warnings, water: waterProfile(input) };
+  return { og, fg, abv: abv(og, fg), ibu, srm, efficiency, warnings, water: waterProfile(input) };
 }
 
 /** Ion concentrations (ppm) from salt additions, assuming RO/distilled base water. */
