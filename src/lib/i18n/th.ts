@@ -931,4 +931,41 @@ export const th: Record<string, string> = {
   "Dissolve the honey in part of the water, top up to volume, then take the OG before pitching.":
     "ละลายน้ำผึ้งในน้ำส่วนหนึ่ง เติมน้ำจนได้ปริมาตร แล้ววัด OG ก่อนใส่ยีสต์",
   "Read as a mead: no mash or boil steps": "อ่านเป็นสูตรมี้ด: ไม่มีขั้นตอนแมชและต้ม",
+
+  // Mead calculators
+  "Nutrient schedule (TOSNA)": "ตารางเติมสารอาหารยีสต์ (TOSNA)",
+  "Must volume (L)": "ปริมาตรมัสต์ (L)",
+  "Yeast nitrogen need": "ความต้องการไนโตรเจนของยีสต์",
+  "From the yeast's data sheet": "ดูจากเอกสารข้อมูลของยีสต์",
+  "Dry yeast (g)": "ยีสต์แห้ง (g)",
+  When: "เมื่อไร",
+  Total: "รวม",
+  "24 hours after pitching": "24 ชม. หลังใส่ยีสต์",
+  "48 hours": "48 ชม.",
+  "72 hours": "72 ชม.",
+  "1/3 sugar break (or day 7, whichever comes first)": "เมื่อน้ำตาลลดลง 1/3 (หรือวันที่ 7 แล้วแต่อย่างไหนถึงก่อน)",
+  "at the latest": "อย่างช้า",
+  "Rehydrate the yeast in {go} Go-Ferm and {ml} ml of water at 43 °C.": "ละลายยีสต์ใน Go-Ferm {go} กับน้ำ {ml} ml ที่ 43 °C",
+  "TOSNA 2.0 with Fermaid-O only. Mix each addition into a little must first and degas before adding — it foams. Record the total as Nutrient total above.":
+    "TOSNA 2.0 ใช้ Fermaid-O อย่างเดียว ผสมแต่ละครั้งกับมัสต์เล็กน้อยก่อน และไล่แก๊สก่อนเติมเพราะจะเกิดฟอง บันทึกยอดรวมในช่อง “สารอาหารยีสต์รวม” ด้านบน",
+  "Volume (L)": "ปริมาตร (L)",
+  "Current SG": "SG ปัจจุบัน",
+  "Target SG": "SG เป้าหมาย",
+  Sweetness: "ระดับความหวาน",
+  "Dry mead": "ดราย",
+  "Semi-sweet": "หวานกลาง",
+  Sweet: "หวาน",
+  Dessert: "หวานมาก (ของหวาน)",
+  "1. Potassium metabisulfite": "1. โพแทสเซียมเมตาไบซัลไฟต์",
+  "2. Potassium sorbate": "2. โพแทสเซียมซอร์เบต",
+  "3. Honey to backsweeten": "3. น้ำผึ้งสำหรับเติมความหวาน",
+  "{ppm} ppm free SO₂ · ≈ {n} Campden tablets": "SO₂ อิสระ {ppm} ppm · ≈ Campden {n} เม็ด",
+  "Enter a pH between 2.5 and 4.5": "ใส่ pH ระหว่าง 2.5 ถึง 4.5",
+  "200 mg/L sorbic acid": "กรดซอร์บิก 200 mg/L",
+  "Already at or above the target": "หวานเท่าหรือมากกว่าเป้าหมายแล้ว",
+  "Enter the current SG": "ใส่ SG ปัจจุบัน",
+  "At pH {ph} reaching 0.8 ppm molecular SO₂ would take {ppm} ppm free SO₂, which you would taste. Dosed at {cap} ppm instead — keep it cold or lower the pH.":
+    "ที่ pH {ph} ต้องใช้ SO₂ อิสระ {ppm} ppm จึงจะได้ SO₂ โมเลกุล 0.8 ppm ซึ่งจะรับรสได้ จึงคำนวณที่ {cap} ppm แทน — เก็บไว้ในที่เย็นหรือลด pH",
+  "Only stabilize a mead that has finished (same SG three days apart) and cleared. Add sulfite and sorbate together, wait 24 hours, then dissolve the honey in a little mead and stir it in gently. Sweetness levels are the BJCP mead guidelines.":
+    "หยุดการหมักเฉพาะมี้ดที่หมักจบแล้ว (SG เท่าเดิม 3 วันติด) และใสแล้ว ใส่ซัลไฟต์และซอร์เบตพร้อมกัน รอ 24 ชม. แล้วละลายน้ำผึ้งในมี้ดเล็กน้อยก่อนค่อย ๆ คนผสม ระดับความหวานอ้างอิงตามแนวทาง BJCP",
 };

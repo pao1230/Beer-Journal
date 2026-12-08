@@ -33,6 +33,8 @@ import {
 } from "../../../actions";
 import { ProblemCard, ProblemForm } from "../../../journal";
 import { PrimingCalculator } from "./priming-calculator";
+import { TosnaCalculator } from "./tosna-calculator";
+import { StabilizeCalculator } from "./stabilize-calculator";
 import { PhotoUploader } from "./photo-uploader";
 import { getI18n } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/core";
@@ -311,6 +313,43 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
         })()
       : null;
 
+  // Mead calculators start from the latest readings of any step (must SG, racked volume, pH…).
+  const meadReadings =
+    kind === "MEAD" && (def.type === "FERMENTATION" || def.type === "STABILIZING")
+      ? new Map(
+          (await db.measurement.findMany({ where: { brewStep: { brewSessionId: sessionId } }, orderBy: { recordedAt: "asc" } })).map((m) => [
+            m.type,
+            m.value,
+          ]),
+        )
+      : null;
+  const tosnaDefaults =
+    meadReadings && def.type === "FERMENTATION"
+      ? {
+          og: meadReadings.get("Must SG") ?? session.actualOg ?? v.targetOg,
+          volumeL: meadReadings.get("Must volume") ?? session.actualVolume ?? v.batchSize,
+          brewDate: session.brewDate.toISOString().slice(0, 10),
+          // Dry yeast packets for wine and mead are 5 g.
+          yeastG: (() => {
+            const grams = session.ingredients.flatMap((i) => {
+              const amount = i.actualAmount ?? i.plannedAmount;
+              if (i.ingredient?.type !== "YEAST" || amount == null) return [];
+              return i.unit === "g" ? [amount] : i.unit === "pkg" ? [amount * 5] : [];
+            });
+            return grams.length ? grams.reduce((a, b) => a + b, 0) : null;
+          })(),
+        }
+      : null;
+  const stabilizeDefaults =
+    meadReadings && def.type === "STABILIZING"
+      ? {
+          volumeL: meadReadings.get("Racked volume") ?? session.actualVolume ?? v.batchSize,
+          ph: meadReadings.get("Aging pH") ?? meadReadings.get("Must pH") ?? null,
+          currentSg: meadReadings.get("Racking SG") ?? session.actualFg ?? null,
+          targetSg: v.targetFg,
+        }
+      : null;
+
   const current = fermentationSeries(session.brewDate, session.actualOg, step.fermentationLog);
   const prior = previous && prevStep ? fermentationSeries(previous.brewDate, previous.actualOg, prevStep.fermentationLog) : null;
   const withPrevious = (key: "gravity" | "temperature" | "ph"): ChartSeries[] => [
@@ -545,6 +584,18 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
             </Card>
           )}
 
+          {tosnaDefaults && (
+            <Card>
+              <CardTitle>{t("Nutrient schedule (TOSNA)")}</CardTitle>
+              <TosnaCalculator {...tosnaDefaults} />
+            </Card>
+          )}
+          {stabilizeDefaults && (
+            <Card>
+              <CardTitle>{t("Stabilize & backsweeten")}</CardTitle>
+              <StabilizeCalculator {...stabilizeDefaults} />
+            </Card>
+          )}
           {primingDefaults && (
             <Card>
               <CardTitle>{t("Priming sugar")}</CardTitle>
