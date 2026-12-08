@@ -4,7 +4,7 @@ import { batchLabel } from "@/lib/brewing";
 import type { BrewStatus } from "@/generated/prisma/enums";
 
 /** Brews that aren't finished yet: planned or in progress. */
-export const ACTIVE_STATUSES: BrewStatus[] = ["PLANNING", "BREWING", "FERMENTING", "CONDITIONING"];
+export const ACTIVE_STATUSES: BrewStatus[] = ["PLANNING", "BREWING", "FERMENTING", "CONDITIONING", "AGING"];
 
 export type ActiveUse = { sessionId: number; label: string; batch: string; status: BrewStatus };
 

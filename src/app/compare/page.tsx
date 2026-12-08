@@ -13,7 +13,7 @@ import {
   fmtNum,
   fmtSg,
   STAGES,
-  STEPS,
+  stepsForKinds,
 } from "@/lib/brewing";
 import { cn } from "@/lib/utils";
 import { brewhouseEfficiency } from "@/lib/calc";
@@ -116,7 +116,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
       where: { id: { in: ids } },
       orderBy: [{ brewDate: "asc" }, { batchNumber: "asc" }],
       include: {
-        recipe: { select: { name: true } },
+        recipe: { select: { name: true, kind: true } },
         recipeVersion: { select: { version: true, targetOg: true, targetFg: true } },
         ingredients: { orderBy: { sortOrder: "asc" }, include: { ingredient: INGREDIENT_SPECS } },
         steps: { include: { measurements: { orderBy: { recordedAt: "asc" } }, fermentationLog: { orderBy: { date: "asc" } } } },
@@ -172,7 +172,7 @@ export default async function ComparePage(props: PageProps<"/compare">) {
     { label: t("Lessons"), values: brews.map((b) => String(b._count.lessons)) },
   ];
 
-  const readings: Row[] = STEPS.flatMap((def) => {
+  const readings: Row[] = stepsForKinds(brews.map((b) => b.recipe.kind)).flatMap((def) => {
     const types = new Map<string, string | null>();
     for (const p of def.presets) types.set(p.type, p.unit ?? null);
     for (const b of brews)

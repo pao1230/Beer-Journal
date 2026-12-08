@@ -111,6 +111,14 @@ describe("parseRecipeText — pasted plain text", () => {
       "OTHER Orange zest",
     ]);
   });
+  it("reads a honey-only recipe as a mead, without mash or boil", () => {
+    const { data } = parseRecipeText(["Recipe: Longan Melomel", "Batch size: 10 L", "OG 1.110", "Longan honey 3.5 kg", "Mango puree 2 kg", "Lalvin 71B 1 pack"].join("\n"));
+    expect(data).toMatchObject({ kind: "MEAD", style: "Melomel", boilTime: 0, mashSteps: [] });
+  });
+  it("keeps a beer with a little honey a beer", () => {
+    const { data } = parseRecipeText(["Recipe: Honey Blonde", "Pilsner Malt 4 kg", "Wildflower honey 0.5 kg"].join("\n"));
+    expect(data.kind).toBe("BEER");
+  });
   it("says so when it finds nothing", () => {
     const { data, checks } = parseRecipeText("hello");
     expect(data.ingredients).toEqual([]);

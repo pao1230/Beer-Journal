@@ -8,13 +8,21 @@ import {
   preBoilVolume,
   roundAmount,
   scaleWater,
+  stepBySlug,
+  stepByType,
+  stepsFor,
   tempWarning,
   validateGravity,
 } from "./brewing";
 
 describe("abv", () => {
-  it("uses the standard (OG - FG) * 131.25 formula", () => {
-    expect(abv(1.072, 1.026)).toBeCloseTo(6.04, 2);
+  it("uses the advanced formula, close to the simple one for normal beer", () => {
+    expect(abv(1.05, 1.01)).toBeCloseTo(5.34, 2);
+    expect(abv(1.072, 1.026)).toBeCloseTo(6.43, 2);
+  });
+  it("stays accurate for a strong mead", () => {
+    // 1.120 → 1.000 is about 17.5% (the simple formula says 15.75%)
+    expect(abv(1.12, 1.0)).toBeCloseTo(17.55, 1);
   });
   it("is null until both gravities are known", () => {
     expect(abv(1.072, null)).toBeNull();
@@ -28,6 +36,9 @@ describe("validateGravity", () => {
   });
   it("rejects values that look like points instead of SG", () => {
     expect(validateGravity(72, null)?.message).toMatch(/looks wrong/);
+  });
+  it("accepts a dry mead below 0.990", () => {
+    expect(validateGravity(1.11, 0.988)).toBeNull();
   });
   it("accepts a normal pair or partial data", () => {
     expect(validateGravity(1.072, 1.026)).toBeNull();
@@ -107,5 +118,25 @@ describe("recipe scaling", () => {
 
   it("scales linearly without an equipment profile", () => {
     expect(scaleWater({ mashWaterL: 10, spargeWaterL: 5, boilTime: 60 }, null, 2)).toEqual({ mashWaterL: 20, spargeWaterL: 10 });
+  });
+});
+
+describe("steps per kind", () => {
+  it("gives beer the brew-day steps and mead its own", () => {
+    expect(stepsFor("BEER").map((s) => s.type)).toEqual(["WATER_PREP", "MASHING", "SPARGING", "BOILING", "COOLING", "FERMENTATION", "PACKAGING"]);
+    expect(stepsFor("MEAD").map((s) => s.type)).toEqual(["MUST_PREP", "FERMENTATION", "RACKING", "STABILIZING", "AGING", "PACKAGING"]);
+  });
+  it("has unique slugs within each kind", () => {
+    for (const kind of ["BEER", "MEAD"] as const) {
+      const slugs = stepsFor(kind).map((s) => s.slug);
+      expect(new Set(slugs).size).toBe(slugs.length);
+    }
+  });
+  it("finds a step by slug for its kind and labels shared steps per kind", () => {
+    expect(stepBySlug("mashing", "MEAD")).toBeUndefined();
+    expect(stepBySlug("must", "MEAD")?.type).toBe("MUST_PREP");
+    expect(stepByType("FERMENTATION", "MEAD").label).toBe("Primary Fermentation");
+    expect(stepByType("FERMENTATION").label).toBe("Fermentation");
+    expect(stepByType("AGING").label).toBe("Aging");
   });
 });

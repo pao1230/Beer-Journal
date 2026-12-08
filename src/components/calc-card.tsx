@@ -1,9 +1,10 @@
 "use client";
 
-import { fmtAbv, fmtSg } from "@/lib/brewing";
+import { abv, fmtAbv, fmtSg } from "@/lib/brewing";
 import { IONS, type calcRecipe } from "@/lib/calc";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/client";
+import type { BeverageKind } from "@/generated/prisma/enums";
 
 type Calc = ReturnType<typeof calcRecipe>;
 
@@ -25,9 +26,12 @@ const n = (v: number | null | undefined, d = 0) => (v == null ? "–" : v.toFixe
 export function CalcTable({
   calc,
   targets,
+  kind = "BEER",
   className,
 }: {
   calc: Calc;
+  /** Mead has no hops or malt colour, so IBU, SRM and efficiency are left out. */
+  kind?: BeverageKind;
   targets: { og: number | null; fg: number | null; ibu: number | null; srm: number | null };
   className?: string;
 }) {
@@ -45,12 +49,16 @@ export function CalcTable({
         <tbody>
           <Row label="OG" est={fmtSg(calc.og)} target={fmtSg(targets.og)} />
           <Row label="FG" est={fmtSg(calc.fg)} target={fmtSg(targets.fg)} />
-          <Row label="ABV" est={fmtAbv(calc.abv)} target={fmtAbv(targets.og != null && targets.fg != null ? (targets.og - targets.fg) * 131.25 : null)} />
-          <Row label="IBU (Tinseth)" est={n(calc.ibu)} target={n(targets.ibu)} />
-          <Row label="SRM (Morey)" est={n(calc.srm)} target={n(targets.srm)} />
+          <Row label="ABV" est={fmtAbv(calc.abv)} target={fmtAbv(abv(targets.og, targets.fg))} />
+          {kind === "BEER" && (
+            <>
+              <Row label="IBU (Tinseth)" est={n(calc.ibu)} target={n(targets.ibu)} />
+              <Row label="SRM (Morey)" est={n(calc.srm)} target={n(targets.srm)} />
+            </>
+          )}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-muted-foreground">{t("At {n}% brewhouse efficiency.", { n: calc.efficiency })}</p>
+      {kind === "BEER" && <p className="mt-2 text-xs text-muted-foreground">{t("At {n}% brewhouse efficiency.", { n: calc.efficiency })}</p>}
       {calc.water && (
         <>
           <h3 className="mt-4 mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">

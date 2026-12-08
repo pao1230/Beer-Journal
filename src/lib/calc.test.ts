@@ -147,6 +147,9 @@ describe("honey, syrup and fruit", () => {
     // 6 kg × 2.20462 × 35 / 5.283 gal ≈ 87.6 points
     expect((r.og! - 1) * 1000).toBeCloseTo(87.6, 1);
     expect(r.warnings.find((w) => w.key.includes("enter a weight"))).toBeUndefined();
+    // No grain is mashed, so no equipment profile is needed.
+    const noProfile = calcRecipe({ ...base, efficiency: null, ingredients: [honey, yeast] });
+    expect(noProfile.warnings.find((w) => w.key.includes("efficiency"))).toBeUndefined();
   });
   it("keeps an unfermentable syrup in FG and adds fruit sugar", () => {
     const syrup = ing({ name: "Flavour syrup", type: "SYRUP", amount: 500, unit: "g", potential: 1.035, unfermentable: true });

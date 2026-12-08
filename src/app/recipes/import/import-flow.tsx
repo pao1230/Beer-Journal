@@ -52,6 +52,7 @@ function toInitial(data: RecipeData, ingredients: PickerIngredient[], equipment:
   });
   const eq = equipment.find((e) => normalizeName(e.name) === normalizeName(data.equipment ?? "")) ?? equipment[0];
   const initial: RecipeInitial = {
+    kind: data.kind,
     name: data.name,
     style: data.style ?? "",
     notes: data.notes ?? "",
