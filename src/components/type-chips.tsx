@@ -8,11 +8,15 @@ import type { IngredientType } from "@/generated/prisma/enums";
 const chip = "rounded-full px-4 py-2 text-sm whitespace-nowrap transition";
 const off = "bg-muted hover:bg-border";
 const allOn = "bg-foreground text-background";
-// Each type gets its own fill when selected: malt amber, hop green, yeast yellow, water blue, other violet.
+// Each type gets its own fill when selected: malt amber, hop green, yeast yellow, honey orange,
+// syrup brown, fruit rose, water blue, other violet.
 const typeOn: Record<IngredientType, string> = {
   GRAIN: "bg-amber-700 text-white dark:bg-amber-400 dark:text-amber-950",
   HOP: "bg-green-700 text-white dark:bg-green-400 dark:text-green-950",
   YEAST: "bg-yellow-400 text-yellow-950 dark:bg-yellow-300",
+  HONEY: "bg-orange-500 text-orange-950 dark:bg-orange-400",
+  SYRUP: "bg-stone-700 text-white dark:bg-stone-300 dark:text-stone-950",
+  FRUIT: "bg-rose-600 text-white dark:bg-rose-400 dark:text-rose-950",
   WATER: "bg-sky-700 text-white dark:bg-sky-400 dark:text-sky-950",
   OTHER: "bg-violet-600 text-white dark:bg-violet-400 dark:text-violet-950",
 };

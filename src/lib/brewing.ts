@@ -10,9 +10,17 @@ export const INGREDIENT_TYPES: { value: IngredientType; label: string }[] = [
   { value: "GRAIN", label: "Grain" },
   { value: "HOP", label: "Hop" },
   { value: "YEAST", label: "Yeast" },
+  { value: "HONEY", label: "Honey" },
+  { value: "SYRUP", label: "Syrup" },
+  { value: "FRUIT", label: "Fruit" },
   { value: "WATER", label: "Water agent" },
   { value: "OTHER", label: "Other" },
 ];
+
+/** Types that can add gravity, so they get a potential (SG) field and count toward OG. */
+export const GRAVITY_TYPES: IngredientType[] = ["GRAIN", "HONEY", "SYRUP", "FRUIT", "OTHER"];
+/** Types that may be marked unfermentable (lactose, maltodextrin, some flavour syrups). */
+export const UNFERMENTABLE_TYPES: IngredientType[] = ["SYRUP", "OTHER"];
 
 export const STAGES: { value: AdditionStage; label: string }[] = [
   { value: "MASH", label: "Mash" },
@@ -28,6 +36,11 @@ export const DEFAULT_STAGE: Record<IngredientType, AdditionStage> = {
   GRAIN: "MASH",
   HOP: "BOIL",
   YEAST: "FERMENTATION",
+  // Honey and fruit usually go straight into the fermenter (mead must, fruit additions);
+  // syrups (candi, maple, golden) usually go into the boil.
+  HONEY: "FERMENTATION",
+  SYRUP: "BOIL",
+  FRUIT: "FERMENTATION",
   WATER: "MASH",
   OTHER: "BOIL",
 };
@@ -38,6 +51,9 @@ export const DEFAULT_UNIT: Record<IngredientType, string> = {
   GRAIN: "kg",
   HOP: "g",
   YEAST: "pkg",
+  HONEY: "kg",
+  SYRUP: "kg",
+  FRUIT: "kg",
   WATER: "g",
   OTHER: "g",
 };

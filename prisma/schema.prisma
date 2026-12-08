@@ -11,6 +11,9 @@ enum IngredientType {
   GRAIN
   HOP
   YEAST
+  HONEY
+  SYRUP
+  FRUIT
   WATER
   OTHER
 }
@@ -62,13 +65,13 @@ model Ingredient {
   isFavorite    Boolean        @default(false)
   // Grain
   color         Float? // °Lovibond
-  potential     Float? // specific gravity per kg/L, e.g. 1.037
+  potential     Float? // grain, honey, syrup, fruit, sugars: specific gravity per kg/L, e.g. 1.037
   // Hop / Yeast
   alphaAcid     Float? // %
   form          String? // hop: pellet/leaf/cryo · yeast: dry/liquid
   attenuation   Float? // %
   flocculation  String?
-  // Sugars/lactose: true when yeast can't ferment it (stays in FG)
+  // Sugars/lactose/syrups: true when yeast can't ferment it (stays in FG)
   unfermentable Boolean        @default(false)
   // Water agent: which salt, for the water-profile calculator (CaCl2, CaSO4, MgSO4, NaHCO3, CaCO3, NaCl)
   waterSalt     String?

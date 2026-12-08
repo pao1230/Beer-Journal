@@ -81,7 +81,11 @@ const GRAIN_RE =
   /malt|มอลต|grain|pilsner|pilsen|\bpils\b|munich|vienna|crystal|caramel|\bcara|wheat|oat|barley|flaked|\brye\b|\bdme\b|\blme\b|extract|chocolate|roast|biscuit|aromatic|victory|special b|carafa|honey malt|melanoidin|acidulated|maris otter|golden promise|\bpale\b/i;
 const WATER_RE = /gypsum|caso4|cacl2|calcium chloride|calcium sulfate|epsom|mgso4|baking soda|nahco3|\bchalk\b|caco3|\bnacl\b|table salt|campden/i;
 const OTHER_RE =
-  /irish moss|whirlfloc|protafloc|nutrient|lactose|sugar|dextrose|sucrose|honey|candi|maltodextrin|lactic|phosphoric|acid|gelatin|biofine|fruit|zest|peel|coriander|vanilla|cacao|coffee|spice|salt|น้ำตาล|นำตาล/i;
+  /irish moss|whirlfloc|protafloc|nutrient|lactose|sugar|dextrose|sucrose|candi|maltodextrin|lactic|phosphoric|acid|gelatin|biofine|zest|peel|coriander|vanilla|cacao|coffee|spice|salt|น้ำตาล|นำตาล/i;
+const HONEY_RE = /honey|น้ำผึ้ง|นำผึ้ง/i;
+const SYRUP_RE = /syrup|ไซรัป|ไซรับ|น้ำเชื่อม|treacle|molasses|agave/i;
+const FRUIT_RE =
+  /\bfruit\b|ผลไม้|puree|purée|berry|berries|cherr|mango|มะม่วง|passion ?fruit|เสาวรส|lychee|ลิ้นจี่|longan|ลำไย|pineapple|สับปะรด|guava|ฝรั่ง|peach|apricot|plum|grape|องุ่น|apple juice|\bjuice\b/i;
 const FORM_ONLY = /^(?:(?:dry|liquid)\s*(?:yeast)?|pellets?|leaf|whole|cryo|ยีสตแหง|ยีสตน้ำ)$/i;
 
 function classify(name: string, unit: string, hint: Section | null, known: KnownIngredient[]): { type: IngredientType; sure: boolean } {
@@ -96,6 +100,11 @@ function classify(name: string, unit: string, hint: Section | null, known: Known
   if (/nutrient/i.test(name)) return { type: "OTHER", sure: true };
   if (YEAST_RE.test(name)) return { type: "YEAST", sure: true };
   if (HOP_RE.test(name) && !/malt|มอลต/i.test(name)) return { type: "HOP", sure: true };
+  // "Honey malt", "Cara Honey", "Cherrywood smoked malt" stay grains.
+  const malt = /malt|มอลต|\bcara/i.test(name);
+  if (!malt && HONEY_RE.test(name)) return { type: "HONEY", sure: true };
+  if (!malt && SYRUP_RE.test(name)) return { type: "SYRUP", sure: true };
+  if (!malt && FRUIT_RE.test(name) && !/peel|zest|เปลือก/i.test(name)) return { type: "FRUIT", sure: true };
   if (GRAIN_RE.test(name) && !OTHER_RE.test(name)) return { type: "GRAIN", sure: true };
   if (OTHER_RE.test(name)) return { type: "OTHER", sure: true };
   if (best && bestScore >= 0.7) return { type: best.type, sure: false };

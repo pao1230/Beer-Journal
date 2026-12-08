@@ -14,7 +14,7 @@ type Tx = Prisma.TransactionClient;
 
 const stage = z.enum(["MASH", "SPARGE", "BOIL", "WHIRLPOOL", "FERMENTATION", "DRY_HOP", "PACKAGING"]);
 
-const ingredientType = z.enum(["GRAIN", "HOP", "YEAST", "WATER", "OTHER"]);
+const ingredientType = z.enum(["GRAIN", "HOP", "YEAST", "HONEY", "SYRUP", "FRUIT", "WATER", "OTHER"]);
 
 const ingredientRows = z.array(
   z.object({

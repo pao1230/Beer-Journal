@@ -10,7 +10,7 @@ export const RECIPE_FILE_FORMAT = "brewing-journal-recipe";
 const n = z.number().finite().nullish().transform((v) => v ?? null);
 const s = z.string().nullish().transform((v) => v ?? null);
 
-export const ingredientType = z.enum(["GRAIN", "HOP", "YEAST", "WATER", "OTHER"]);
+export const ingredientType = z.enum(["GRAIN", "HOP", "YEAST", "HONEY", "SYRUP", "FRUIT", "WATER", "OTHER"]);
 export const additionStage = z.enum(["MASH", "SPARGE", "BOIL", "WHIRLPOOL", "FERMENTATION", "DRY_HOP", "PACKAGING"]);
 
 const fileIngredient = z.object({

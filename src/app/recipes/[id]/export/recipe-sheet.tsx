@@ -83,7 +83,7 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
   const grains = data.ingredients.filter((i) => i.type === "GRAIN");
   const grainKg = grains.reduce((sum, g) => sum + (toKg(g.amount, g.unit) ?? 0), 0);
   const yeasts = data.ingredients.filter((i) => i.type === "YEAST");
-  const others = data.ingredients.filter((i) => i.type === "WATER" || i.type === "OTHER");
+  const others = data.ingredients.filter((i) => !["GRAIN", "HOP", "YEAST"].includes(i.type));
   const hopTotals = new Map<string, number>();
   for (const h of data.ingredients.filter((i) => i.type === "HOP")) {
     const g = grams(h);
@@ -276,7 +276,7 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
           </section>
           {others.length > 0 && (
             <section>
-              <H n={num("others")}>{L("Water salts & other additions")}</H>
+              <H n={num("others")}>{L("Honey, syrup, fruit & other additions")}</H>
               <ul>
                 {others.map((o, idx) => (
                   <li key={idx} className="flex justify-between gap-2">

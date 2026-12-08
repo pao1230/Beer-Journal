@@ -98,6 +98,19 @@ describe("parseRecipeText — pasted plain text", () => {
     expect(checks.find((c) => c.key.startsWith("No batch size"))).toBeUndefined();
   });
 
+  it("sorts honey, syrup and fruit into their own types, but not honey malt", () => {
+    const { data } = parseRecipeText(
+      ["Recipe: Mango Melomel", "Batch size: 10 L", "Longan honey 3 kg", "น้ำผึ้งดอกกาแฟ 1 kg", "Maple syrup 500 g", "Mango puree 2 kg", "Honey malt 0.3 kg", "Orange zest 10 g"].join("\n"),
+    );
+    expect(data.ingredients.map((i) => `${i.type} ${i.name}`)).toEqual([
+      "HONEY Longan honey",
+      "HONEY น้ำผึ้งดอกกาแฟ",
+      "SYRUP Maple syrup",
+      "FRUIT Mango puree",
+      "GRAIN Honey malt",
+      "OTHER Orange zest",
+    ]);
+  });
   it("says so when it finds nothing", () => {
     const { data, checks } = parseRecipeText("hello");
     expect(data.ingredients).toEqual([]);
