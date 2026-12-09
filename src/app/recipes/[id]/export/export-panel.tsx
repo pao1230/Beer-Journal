@@ -2,13 +2,14 @@
 
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Download, Printer, Settings2, Share2, ShoppingCart } from "lucide-react";
+import { Download, Loader2, Printer, Settings2, Share2, ShoppingCart } from "lucide-react";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { fmtNum } from "@/lib/brewing";
 import { useI18n } from "@/lib/i18n/client";
 import type { Shortage } from "@/lib/inventory";
 import { exportSearch, SECTIONS, type ExportOptions, type Section } from "./options";
+import { sheetPdf } from "./sheet-pdf";
 
 const STORAGE_KEY = "recipe-export-options";
 
@@ -120,15 +121,49 @@ export function ExportPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size]);
 
-  async function share() {
+  // The PDF made for a share the browser refused (too long since the tap), for these options.
+  const [madePdf, setMadePdf] = useState<{ search: string; file: File } | null>(null);
+  const [making, setMaking] = useState(false);
+  const [pdfError, setPdfError] = useState(false);
+  const pdfName = fileName.replace(/\.recipe\.json$/, ".pdf");
+
+  function download(file: File) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  async function sharePdf() {
+    const search = window.location.search;
+    let file = madePdf?.search === search ? madePdf.file : null;
+    setPdfError(false);
+    if (!file) {
+      const sheet = document.querySelector<HTMLElement>(".recipe-sheet");
+      if (!sheet) return;
+      setMaking(true);
+      try {
+        file = await sheetPdf(sheet, pdfName, pdfName.replace(/\.pdf$/, ""));
+      } catch {
+        setPdfError(true);
+        return;
+      } finally {
+        setMaking(false);
+      }
+    }
     try {
-      const blob = await (await fetch(jsonHref)).blob();
-      const file = new File([blob], fileName, { type: "application/json" });
-      const text = t("Recipe file for Brewing Journal — import it under Recipes → Import.");
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: fileName, text });
-      else await navigator.share({ title: fileName, text, url: window.location.href });
-    } catch {
-      // Cancelled or not allowed; nothing to do.
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: pdfName, text: t("Recipe sheet from Brewing Journal — import it under Recipes → Import.") });
+      } else {
+        download(file);
+      }
+      setMadePdf(null);
+    } catch (e) {
+      // Making the PDF took longer than the browser allows after a tap: the next tap shares it at once.
+      if (e instanceof DOMException && e.name === "NotAllowedError") setMadePdf({ search, file });
+      else setMadePdf(null); // Cancelled.
     }
   }
 
@@ -145,6 +180,13 @@ export function ExportPanel({
         </Button>
       </div>
       <p className="-mt-1 text-xs text-muted-foreground">{t("Opens the print dialog — choose “Save as PDF” as the printer.")}</p>
+      {canShare && (
+        <Button type="button" variant="secondary" onClick={sharePdf} disabled={making || pending}>
+          {making ? <Loader2 className="size-4 animate-spin" /> : <Share2 className="size-4" />}{" "}
+          {making ? t("Making PDF…") : madePdf?.search === window.location.search ? t("PDF ready — tap to share") : t("Share PDF (LINE, …)")}
+        </Button>
+      )}
+      {pdfError && <p className="-mt-1 text-xs text-danger">{t("Couldn't make the PDF — use Save as PDF instead.")}</p>}
 
       <div className={cn("flex-col gap-4", open ? "flex" : "hidden lg:flex")}>
         {versions.length > 1 && (
@@ -206,11 +248,6 @@ export function ExportPanel({
         <a href={jsonHref} download={fileName} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 text-sm font-medium hover:bg-muted">
           <Download className="size-4" /> {t("Recipe file (.json)")}
         </a>
-        {canShare && (
-          <Button type="button" variant="secondary" onClick={share}>
-            <Share2 className="size-4" /> {t("Share (LINE, …)")}
-          </Button>
-        )}
         <p className="text-xs text-muted-foreground">{t("The recipe file imports back exactly, here or in another brewer's Brewing Journal.")}</p>
       </div>
 
