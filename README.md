@@ -42,7 +42,8 @@ batch learns from the last one. See [PLAN.md](PLAN.md) for the full product plan
   strike temperature, mash & boil schedule, fermentation plan, kegging guide and serving-pressure
   table) with a live preview: pick the version, scale the batch, Thai + English / Thai / English,
   a **brew-day** style with checkboxes and blanks for readings, and real dates from a brew date.
-  Also downloads a recipe file (.json) and shares it to LINE on phones. Options are remembered
+  Also downloads a recipe file (.json), and on phones shares the sheet as a PDF (LINE, …) that
+  still imports exactly. Options are remembered
 - **Recipe import** — drop a PDF, a recipe file or paste text (Thai or English). Sheets exported
   by this app carry a recipe code (and a QR code that opens the import screen), so they import
   exactly; other PDFs and text are parsed and every guess (ranges, alternatives, hop totals that

@@ -583,7 +583,7 @@ export function RecipeSheet({ data, version, options, calc, preBoilL, scaledFrom
           {show("code") && code && (
             <>
               <div className="mt-1">{P("Import this sheet: scan the QR code, or open Recipes → Import and choose this PDF.")}</div>
-              <div className="mt-0.5 font-mono text-[6px] leading-tight break-all text-stone-400">{code}</div>
+              <div data-recipe-code className="mt-0.5 font-mono text-[6px] leading-tight break-all text-stone-400">{code}</div>
             </>
           )}
         </div>
