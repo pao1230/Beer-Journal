@@ -70,7 +70,7 @@ export default async function Dashboard() {
                   {r.date === today ? <strong className="text-foreground">{t("Today")}</strong> : date(new Date(`${r.date}T12:00:00Z`))}
                 </span>
                 <span className="min-w-0">
-                  <Link className="font-medium underline" href={`/brews/${r.brewId}/steps/FERMENTATION`}>
+                  <Link className="font-medium underline" href={`/brews/${r.brewId}/steps/fermentation`}>
                     {r.brew}
                   </Link>{" "}
                   <span className="text-muted-foreground">· {t("Day {n}", { n: r.day })}</span>

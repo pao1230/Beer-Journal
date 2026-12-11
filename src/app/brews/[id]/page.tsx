@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, Circle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { IngredientTable } from "@/components/ingredient-table";
 import { StatusBadge } from "@/components/status-badge";
@@ -258,6 +258,7 @@ export default async function BrewPage(props: PageProps<"/brews/[id]">) {
                         {idx + 1}. {t(def.label)}
                       </span>
                       <span className="ml-auto text-xs text-muted-foreground">{counts.join(" · ")}</span>
+                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
                   </li>
                 );
