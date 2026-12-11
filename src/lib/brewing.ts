@@ -87,6 +87,8 @@ export type StepDef = {
   type: StepType;
   slug: string;
   label: string;
+  /** One or two sentences on what happens in this step (English key, translated). */
+  description: string;
   presets: MeasurementPreset[];
 };
 
@@ -95,6 +97,7 @@ export const BEER_STEPS: StepDef[] = [
     type: "WATER_PREP",
     slug: "water-prep",
     label: "Water Preparation",
+    description: "Measure out the mash and sparge water, add brewing salts and heat the strike water.",
     presets: [
       { type: "Total water", unit: "L", step: "0.1" },
       { type: "pH", step: "0.01" },
@@ -105,6 +108,7 @@ export const BEER_STEPS: StepDef[] = [
     type: "MASHING",
     slug: "mashing",
     label: "Mashing",
+    description: "Soak the crushed grain in hot water so its enzymes turn starch into sugar. Keep the temperature steady and check the pH.",
     presets: [
       { type: "Mash temp", unit: "°C", step: "0.1" },
       { type: "Mash time", unit: "min", step: "1" },
@@ -118,6 +122,7 @@ export const BEER_STEPS: StepDef[] = [
     type: "SPARGING",
     slug: "sparging",
     label: "Sparging",
+    description: "Rinse the grain with hot water to collect the remaining sugar into the kettle.",
     presets: [
       { type: "Sparge volume", unit: "L", step: "0.1" },
       { type: "Sparge temp", unit: "°C", step: "0.1" },
@@ -129,6 +134,7 @@ export const BEER_STEPS: StepDef[] = [
     type: "BOILING",
     slug: "boiling",
     label: "Boiling",
+    description: "Boil the wort and add hops at the times in the recipe for bitterness and aroma. The boil also sterilises the wort.",
     presets: [
       { type: "Pre-boil volume", unit: "L", step: "0.1" },
       { type: "Pre-boil SG", step: "0.001" },
@@ -141,6 +147,7 @@ export const BEER_STEPS: StepDef[] = [
     type: "COOLING",
     slug: "cooling",
     label: "Cooling",
+    description: "Chill the wort quickly to pitching temperature, move it to the fermenter, add air and pitch the yeast.",
     presets: [
       { type: "Pitch temp", unit: "°C", step: "0.1" },
       { type: "Cooling time", unit: "min", step: "1" },
@@ -150,12 +157,14 @@ export const BEER_STEPS: StepDef[] = [
     type: "FERMENTATION",
     slug: "fermentation",
     label: "Fermentation",
+    description: "Yeast turns sugar into alcohol and CO₂. Keep the temperature to the plan, log the gravity, and dry hop or cold crash on their days.",
     presets: [{ type: "Ferment temp", unit: "°C", step: "0.1" }],
   },
   {
     type: "PACKAGING",
     slug: "packaging",
     label: "Packaging",
+    description: "Bottle or keg the finished batch. Add priming sugar or force-carbonate if it should be sparkling.",
     presets: [
       { type: "Final volume", unit: "L", step: "0.1" },
       { type: "Carbonation", unit: "vol CO2", step: "0.1" },
@@ -172,6 +181,7 @@ export const MEAD_STEPS: StepDef[] = [
     type: "MUST_PREP",
     slug: "must",
     label: "Must Preparation",
+    description: "Mix the honey with water (and any fruit or spices) into the must, measure its gravity and pH, add air and pitch the yeast. No mash or boil.",
     presets: [
       { type: "Must volume", unit: "L", step: "0.1" },
       { type: "Must SG", step: "0.001" },
@@ -183,6 +193,7 @@ export const MEAD_STEPS: StepDef[] = [
     type: "FERMENTATION",
     slug: "fermentation",
     label: "Primary Fermentation",
+    description: "The main ferment, usually 2–4 weeks. Add yeast nutrient in steps (TOSNA), degas the must, and log the gravity until it stops dropping.",
     presets: [
       { type: "Ferment temp", unit: "°C", step: "0.1" },
       { type: "Nutrient total", unit: "g", step: "0.1" },
@@ -193,6 +204,7 @@ export const MEAD_STEPS: StepDef[] = [
     type: "RACKING",
     slug: "racking",
     label: "Racking / Secondary",
+    description: "Siphon the mead off the yeast sediment into a clean vessel and let it keep fermenting and clearing.",
     presets: [
       { type: "Racked volume", unit: "L", step: "0.1" },
       { type: "Racking SG", step: "0.001" },
@@ -203,6 +215,7 @@ export const MEAD_STEPS: StepDef[] = [
     type: "STABILIZING",
     slug: "stabilizing",
     label: "Stabilize & Backsweeten",
+    description: "Once fermentation has finished, add sulfite and sorbate so it can't start again, then add honey to the sweetness you want.",
     presets: [
       { type: "Potassium metabisulfite", unit: "g", step: "0.01" },
       { type: "Potassium sorbate", unit: "g", step: "0.01" },
@@ -214,6 +227,7 @@ export const MEAD_STEPS: StepDef[] = [
     type: "AGING",
     slug: "aging",
     label: "Aging",
+    description: "Leave the mead to mature and clear for weeks to months. Rack again if sediment builds up.",
     presets: [
       { type: "Aging temp", unit: "°C", step: "0.1" },
       { type: "Aging SG", step: "0.001" },

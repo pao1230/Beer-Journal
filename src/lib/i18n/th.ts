@@ -996,4 +996,30 @@ export const th: Record<string, string> = {
   "Turn off": "ปิด",
   "Turn on reminders": "เปิดการแจ้งเตือน",
   "Push notifications are not set up (VAPID keys missing)": "ยังไม่ได้ตั้งค่าการแจ้งเตือน (ไม่มี VAPID keys)",
+  // Step descriptions
+  "Measure out the mash and sparge water, add brewing salts and heat the strike water.":
+    "ตวงน้ำสำหรับแมชและสปาร์จ ใส่เกลือปรับน้ำ แล้วต้มน้ำแมชให้ได้อุณหภูมิ",
+  "Soak the crushed grain in hot water so its enzymes turn starch into sugar. Keep the temperature steady and check the pH.":
+    "แช่มอลต์บดในน้ำร้อนให้เอนไซม์เปลี่ยนแป้งเป็นน้ำตาล คุมอุณหภูมิให้คงที่และวัด pH",
+  "Rinse the grain with hot water to collect the remaining sugar into the kettle.":
+    "ล้างกากมอลต์ด้วยน้ำร้อนเพื่อเก็บน้ำตาลที่เหลือลงหม้อต้ม",
+  "Boil the wort and add hops at the times in the recipe for bitterness and aroma. The boil also sterilises the wort.":
+    "ต้มเวิร์ตและใส่ฮอปตามเวลาในสูตรเพื่อความขมและกลิ่น การต้มยังช่วยฆ่าเชื้อด้วย",
+  "Chill the wort quickly to pitching temperature, move it to the fermenter, add air and pitch the yeast.":
+    "ทำให้เวิร์ตเย็นลงเร็วที่สุดจนถึงอุณหภูมิใส่ยีสต์ ย้ายลงถังหมัก เติมอากาศ แล้วใส่ยีสต์",
+  "Yeast turns sugar into alcohol and CO₂. Keep the temperature to the plan, log the gravity, and dry hop or cold crash on their days.":
+    "ยีสต์เปลี่ยนน้ำตาลเป็นแอลกอฮอล์และ CO₂ คุมอุณหภูมิตามแผน จด SG และดรายฮอปหรือ cold crash ตามวันที่กำหนด",
+  "Bottle or keg the finished batch. Add priming sugar or force-carbonate if it should be sparkling.":
+    "บรรจุขวดหรือถังเคก ถ้าต้องการให้ซ่าให้ใส่น้ำตาลรองขวดหรืออัดก๊าซ CO₂",
+  "Mix the honey with water (and any fruit or spices) into the must, measure its gravity and pH, add air and pitch the yeast. No mash or boil.":
+    "ผสมน้ำผึ้งกับน้ำ (และผลไม้หรือเครื่องเทศถ้ามี) เป็นมัสต์ วัด SG และ pH เติมอากาศ แล้วใส่ยีสต์ ไม่ต้องแมชหรือต้ม",
+  "The main ferment, usually 2–4 weeks. Add yeast nutrient in steps (TOSNA), degas the must, and log the gravity until it stops dropping.":
+    "ช่วงหมักหลัก ปกติ 2–4 สัปดาห์ เติมสารอาหารยีสต์เป็นช่วง (TOSNA) ไล่ก๊าซ และจด SG จนค่าไม่ลดลงอีก",
+  "Siphon the mead off the yeast sediment into a clean vessel and let it keep fermenting and clearing.":
+    "ถ่ายมี้ดออกจากตะกอนยีสต์ไปใส่ภาชนะสะอาด ปล่อยให้หมักต่อและตกตะกอนจนใส",
+  "Once fermentation has finished, add sulfite and sorbate so it can't start again, then add honey to the sweetness you want.":
+    "เมื่อหมักจบแล้ว ใส่ซัลไฟต์และซอร์เบตเพื่อไม่ให้ยีสต์กลับมาหมักอีก แล้วเติมน้ำผึ้งให้ได้ความหวานที่ต้องการ",
+  "Leave the mead to mature and clear for weeks to months. Rack again if sediment builds up.":
+    "พักมี้ดให้รสกลมกล่อมและใสขึ้นเป็นสัปดาห์ถึงหลายเดือน ถ้ามีตะกอนสะสมให้ถ่ายถังอีกครั้ง",
+  "What happens in this step": "ขั้นตอนนี้ทำอะไร",
 };
