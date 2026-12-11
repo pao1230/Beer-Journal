@@ -66,6 +66,10 @@ batch learns from the last one. See [PLAN.md](PLAN.md) for the full product plan
 - **Thai / English UI** — ไทย/EN switch in the top bar (remembered in a cookie; first visit follows
   the browser language). Dates show in the Thai calendar in Thai. Brewing abbreviations (OG, FG,
   ABV, IBU, SRM, pH) and units stay as they are
+- **Push reminders** — on the morning a fermentation-plan step starts (new temperature, cold
+  crash…), on dry-hop and other fermentation-addition days, and when the plan is finished, every
+  phone or browser that turned reminders on gets a notification (in its own language) that opens
+  the brew's fermentation step. The home page lists what's coming up
 - Mobile bottom nav, installable web app manifest
 
 ## Stack
@@ -123,6 +127,21 @@ Set the Build Command to `prisma migrate deploy && next build` so each deploy ap
 migrations first (a failed migration fails the deploy and the previous version stays live).
 Set the function region to Singapore (`sin1`) to sit next to the database, and turn off
 Supabase's Data API — the app doesn't use it.
+
+### Push reminders
+
+1. `npx web-push generate-vapid-keys` and add to the Vercel env vars:
+   `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (public key), `VAPID_PRIVATE_KEY` (private key) and
+   `VAPID_SUBJECT` (`mailto:` your email). Add `CRON_SECRET` (any long random string) too.
+   Redeploy afterwards: the public key is built into the page.
+2. `vercel.json` runs `/api/cron/reminders` once a day at 01:00 UTC (08:00 in Thailand), which
+   works on the free Hobby plan. Reminders follow `REMINDER_TIME_ZONE` (default `Asia/Bangkok`).
+   A run that was missed is made up for over the next two days, and each reminder goes out once.
+   Not on Vercel? Have any scheduler call the URL with `Authorization: Bearer <CRON_SECRET>`.
+3. On each phone, open the home page and tap **Turn on reminders**. On iPhone (iOS 16.4+), first
+   add the app to the Home Screen and open it from there: Safari tabs can't receive push.
+
+Only brews that aren't completed or cancelled send reminders, so mark a brew finished to stop them.
 
 ## Layout
 

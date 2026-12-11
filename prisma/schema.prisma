@@ -390,3 +390,19 @@ model ChecklistItem {
 
   @@index([sectionId])
 }
+
+/// A browser or phone that asked for reminders (Web Push).
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  locale    String   @default("th")
+  createdAt DateTime @default(now())
+}
+
+/// Reminders already pushed, so each one goes out once.
+model SentReminder {
+  key    String   @id
+  sentAt DateTime @default(now())
+}

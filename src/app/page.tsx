@@ -3,10 +3,15 @@ import { BrewList } from "@/components/brew-list";
 import { ButtonLink, Card, CardTitle, Empty, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { getI18n } from "@/lib/i18n/server";
+import { loadReminders, pushConfigured, REMINDER_TIME_ZONE, vapidPublicKey } from "@/lib/push";
+import { todayIn } from "@/lib/reminders";
+import { PushToggle } from "./notifications/push-toggle";
 
 export default async function Dashboard() {
-  const { t } = await getI18n();
-  const [recent, total, completed, fermenting, recipes, ingredients, lessons] = await Promise.all([
+  const { t, date } = await getI18n();
+  const today = todayIn(REMINDER_TIME_ZONE);
+  const [reminders, recent, total, completed, fermenting, recipes, ingredients, lessons] = await Promise.all([
+    loadReminders(t).then((all) => all.filter((r) => r.date >= today).slice(0, 6)),
     db.brewSession.findMany({
       take: 5,
       orderBy: [{ brewDate: "desc" }, { batchNumber: "desc" }],
@@ -50,6 +55,37 @@ export default async function Dashboard() {
           </Link>
         ))}
       </div>
+
+      <Card className="mb-4">
+        <CardTitle>{t("Upcoming reminders")}</CardTitle>
+        {reminders.length === 0 ? (
+          <p className="mb-3 text-sm text-muted-foreground">
+            {t("Nothing scheduled. Brews in progress remind you on each day of their fermentation plan and dry-hop days.")}
+          </p>
+        ) : (
+          <ul className="mb-3 flex flex-col gap-2 text-sm">
+            {reminders.map((r) => (
+              <li key={r.key} className="flex gap-3">
+                <span className="w-24 shrink-0 text-muted-foreground tabular-nums">
+                  {r.date === today ? <strong className="text-foreground">{t("Today")}</strong> : date(new Date(`${r.date}T12:00:00Z`))}
+                </span>
+                <span className="min-w-0">
+                  <Link className="font-medium underline" href={`/brews/${r.brewId}/steps/FERMENTATION`}>
+                    {r.brew}
+                  </Link>{" "}
+                  <span className="text-muted-foreground">· {t("Day {n}", { n: r.day })}</span>
+                  <span className="block">{r.items.join(" · ")}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {pushConfigured() ? (
+          <PushToggle publicKey={vapidPublicKey()} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("Push notifications aren't set up yet: add the VAPID keys and CRON_SECRET (see README).")}</p>
+        )}
+      </Card>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="md:col-span-2">
