@@ -972,4 +972,28 @@ export const th: Record<string, string> = {
     "ที่ pH {ph} ต้องใช้ SO₂ อิสระ {ppm} ppm จึงจะได้ SO₂ โมเลกุล 0.8 ppm ซึ่งจะรับรสได้ จึงคำนวณที่ {cap} ppm แทน — เก็บไว้ในที่เย็นหรือลด pH",
   "Only stabilize a mead that has finished (same SG three days apart) and cleared. Add sulfite and sorbate together, wait 24 hours, then dissolve the honey in a little mead and stir it in gently. Sweetness levels are the BJCP mead guidelines.":
     "หยุดการหมักเฉพาะมี้ดที่หมักจบแล้ว (SG เท่าเดิม 3 วันติด) และใสแล้ว ใส่ซัลไฟต์และซอร์เบตพร้อมกัน รอ 24 ชม. แล้วละลายน้ำผึ้งในมี้ดเล็กน้อยก่อนค่อย ๆ คนผสม ระดับความหวานอ้างอิงตามแนวทาง BJCP",
+  // Reminders
+  "Fermentation plan finished": "ครบแผนการหมักแล้ว",
+  "Add to fermenter": "เติมลงถังหมัก",
+  "Upcoming reminders": "การแจ้งเตือนที่กำลังจะถึง",
+  Today: "วันนี้",
+  "Nothing scheduled. Brews in progress remind you on each day of their fermentation plan and dry-hop days.":
+    "ยังไม่มีกำหนดการ แบตช์ที่กำลังทำอยู่จะแจ้งเตือนเมื่อถึงแต่ละขั้นของแผนการหมักและวันใส่ดรายฮอป",
+  "Push notifications aren't set up yet: add the VAPID keys and CRON_SECRET (see README).":
+    "ยังไม่ได้ตั้งค่าการแจ้งเตือน: เพิ่ม VAPID keys และ CRON_SECRET (ดู README)",
+  "Reminders are on. You'll get one on each day of the fermentation plan.": "เปิดการแจ้งเตือนแล้ว จะได้รับแจ้งเตือนเมื่อถึงแต่ละขั้นของแผนการหมัก",
+  "Couldn't turn on reminders on this device.": "เปิดการแจ้งเตือนบนอุปกรณ์นี้ไม่สำเร็จ",
+  "Test sent to {n} device(s).": "ส่งทดสอบไปที่ {n} อุปกรณ์แล้ว",
+  "No device got it. Turn reminders off and on again.": "ไม่มีอุปกรณ์ได้รับ ลองปิดแล้วเปิดการแจ้งเตือนใหม่",
+  "Couldn't send the test.": "ส่งทดสอบไม่สำเร็จ",
+  "This browser can't receive notifications.": "เบราว์เซอร์นี้รับการแจ้งเตือนไม่ได้",
+  "On iPhone: tap Share → Add to Home Screen, open the app from there, then turn reminders on.":
+    "บน iPhone: แตะ แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดแอปจากหน้าจอโฮมก่อนเปิดการแจ้งเตือน",
+  "Notifications are blocked for this site. Allow them in the browser or phone settings.":
+    "การแจ้งเตือนของเว็บนี้ถูกบล็อกไว้ อนุญาตได้ในการตั้งค่าเบราว์เซอร์หรือโทรศัพท์",
+  "Reminders are on for this device": "เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว",
+  "Send a test": "ส่งทดสอบ",
+  "Turn off": "ปิด",
+  "Turn on reminders": "เปิดการแจ้งเตือน",
+  "Push notifications are not set up (VAPID keys missing)": "ยังไม่ได้ตั้งค่าการแจ้งเตือน (ไม่มี VAPID keys)",
 };
