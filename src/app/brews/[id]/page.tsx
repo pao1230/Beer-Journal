@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, Circle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
+import { InfoToggle } from "@/components/info-toggle";
 import { ActionForm } from "@/components/action-form";
 import { IngredientTable } from "@/components/ingredient-table";
 import { StatusBadge } from "@/components/status-badge";
@@ -248,17 +249,20 @@ export default async function BrewPage(props: PageProps<"/brews/[id]">) {
                 ].filter(Boolean);
                 return (
                   <li key={def.type}>
-                    <Link href={`/brews/${session.id}/steps/${def.slug}`} className="flex items-center gap-3 py-2.5 hover:bg-muted/50">
-                      {step.completedAt ? (
-                        <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
-                      ) : (
-                        <Circle className="size-5 shrink-0 text-muted-foreground" />
-                      )}
-                      <span className="font-medium">
-                        {idx + 1}. {t(def.label)}
-                      </span>
-                      <span className="ml-auto text-xs text-muted-foreground">{counts.join(" · ")}</span>
-                    </Link>
+                    <InfoToggle info={t(def.description)}>
+                      <Link href={`/brews/${session.id}/steps/${def.slug}`} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 hover:bg-muted/50">
+                        {step.completedAt ? (
+                          <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
+                        ) : (
+                          <Circle className="size-5 shrink-0 text-muted-foreground" />
+                        )}
+                        <span className="font-medium">
+                          {idx + 1}. {t(def.label)}
+                        </span>
+                        <span className="ml-auto text-xs text-muted-foreground">{counts.join(" · ")}</span>
+                        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                      </Link>
+                    </InfoToggle>
                   </li>
                 );
               })}

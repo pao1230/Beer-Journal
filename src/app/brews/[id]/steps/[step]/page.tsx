@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { LineChart, type ChartSeries } from "@/components/line-chart";
+import { InfoToggle } from "@/components/info-toggle";
 import { Button, ButtonLink, Card, CardTitle, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { db } from "@/lib/db";
 import {
@@ -362,7 +363,7 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
   return (
     <>
       <PageHeader
-        title={`${idx + 1}. ${t(def.label)}`}
+        title={<InfoToggle info={t(def.description)}>{`${idx + 1}. ${t(def.label)}`}</InfoToggle>}
         subtitle={
           <Link href={base} className="underline">
             {title}

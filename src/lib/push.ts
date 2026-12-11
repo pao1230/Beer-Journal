@@ -108,7 +108,7 @@ export async function sendDueReminders(now = new Date()) {
       return {
         title: `${r.brew} · ${t("Day {n}", { n: fmtNum(r.day) })}`,
         body: r.items.join("\n"),
-        url: `/brews/${r.brewId}/steps/FERMENTATION`,
+        url: `/brews/${r.brewId}/steps/fermentation`,
         tag: key,
       };
     });
