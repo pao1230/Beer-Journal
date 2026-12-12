@@ -37,6 +37,8 @@ import { PrimingCalculator } from "./priming-calculator";
 import { TosnaCalculator } from "./tosna-calculator";
 import { StabilizeCalculator } from "./stabilize-calculator";
 import { PhotoUploader } from "./photo-uploader";
+import { RaptCard } from "./rapt-card";
+import { mergeDaily, summarize } from "@/lib/rapt";
 import { getI18n } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/core";
 
@@ -268,6 +270,18 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
   });
   const prevStep = previous?.steps[0];
 
+  // RAPT Pill readings feed the fermentation charts (as daily averages) and the RAPT card.
+  const readingSelect = { recordedAt: true, gravity: true, temperature: true, battery: true } as const;
+  const [raptReadings, prevRaptReadings] =
+    def.type === "FERMENTATION"
+      ? await Promise.all([
+          db.hydrometerReading.findMany({ where: { brewSessionId: sessionId }, orderBy: { recordedAt: "asc" }, select: readingSelect }),
+          previous
+            ? db.hydrometerReading.findMany({ where: { brewSessionId: previous.id }, orderBy: { recordedAt: "asc" }, select: readingSelect })
+            : [],
+        ])
+      : [[], []];
+
   const v = session.recipeVersion;
   const additions: Addition[] = session.ingredients.map((i) => ({
     id: i.id,
@@ -351,8 +365,11 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
         }
       : null;
 
-  const current = fermentationSeries(session.brewDate, session.actualOg, step.fermentationLog);
-  const prior = previous && prevStep ? fermentationSeries(previous.brewDate, previous.actualOg, prevStep.fermentationLog) : null;
+  const current = fermentationSeries(session.brewDate, session.actualOg, mergeDaily(session.brewDate, step.fermentationLog, raptReadings));
+  const prior =
+    previous && prevStep
+      ? fermentationSeries(previous.brewDate, previous.actualOg, mergeDaily(previous.brewDate, prevStep.fermentationLog, prevRaptReadings))
+      : null;
   const withPrevious = (key: "gravity" | "temperature" | "ph"): ChartSeries[] => [
     { name: t("{name} (this batch)", { name: title }), points: current[key] },
     ...(prior && prior[key].length > 0
@@ -493,6 +510,16 @@ export default async function StepPage(props: PageProps<"/brews/[id]/steps/[step
               </ActionForm>
             </details>
           </Card>
+
+          {def.type === "FERMENTATION" && (
+            <RaptCard
+              t={t}
+              date={date}
+              brew={session}
+              summary={summarize(raptReadings, session.actualOg)}
+              readingCount={raptReadings.length}
+            />
+          )}
 
           {def.type === "FERMENTATION" && current.gravity.length + current.temperature.length > 0 && (
             <Card className="flex flex-col gap-6">

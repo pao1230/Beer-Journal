@@ -221,14 +221,18 @@ model BrewSession {
   actualFg            Float?
   packagingMethod     String?
   notes               String?
+  /// RAPT Pill linked to this brew: readings from the RAPT webhook or API land here.
+  raptHydrometerId    String?
+  raptHydrometerName  String?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
-  ingredients BrewIngredient[]
-  steps       BrewStep[]
-  problems    Problem[]
-  lessons     Lesson[]
-  inventory   InventoryTransaction[]
+  ingredients        BrewIngredient[]
+  hydrometerReadings HydrometerReading[]
+  steps              BrewStep[]
+  problems           Problem[]
+  lessons            Lesson[]
+  inventory          InventoryTransaction[]
 
   @@unique([recipeId, batchNumber])
   @@index([brewDate])
@@ -405,4 +409,17 @@ model PushSubscription {
 model SentReminder {
   key    String   @id
   sentAt DateTime @default(now())
+}
+
+/// Automatic hydrometer readings (RAPT Pill), every ~15 minutes; the manual daily log stays separate.
+model HydrometerReading {
+  id            Int         @id @default(autoincrement())
+  brewSessionId Int
+  brewSession   BrewSession @relation(fields: [brewSessionId], references: [id], onDelete: Cascade)
+  recordedAt    DateTime
+  gravity       Float?
+  temperature   Float? // °C
+  battery       Float? // %
+
+  @@unique([brewSessionId, recordedAt])
 }

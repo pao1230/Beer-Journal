@@ -70,6 +70,11 @@ batch learns from the last one. See [PLAN.md](PLAN.md) for the full product plan
   crash…), on dry-hop and other fermentation-addition days, and when the plan is finished, every
   phone or browser that turned reminders on gets a notification (in its own language) that opens
   the brew's fermentation step. The home page lists what's coming up
+- **RAPT Pill** — link a Pill to a brew on its fermentation step: readings arrive live through a
+  RAPT Data Stream (webhook) and/or are pulled from the RAPT API (everything since the brew day
+  on linking, on "Sync now" and once a day). Shows the latest SG, temperature, battery, velocity,
+  ABV and attenuation, feeds the fermentation charts as daily averages (a manual log reading on
+  the same day wins), says when gravity has held for 3 days, and saves the latest SG as actual FG
 - Mobile bottom nav, installable web app manifest
 
 ## Stack
@@ -143,6 +148,25 @@ Supabase's Data API — the app doesn't use it.
 
 Only brews that aren't completed or cancelled send reminders, so mark a brew finished to stop them.
 
+### RAPT Pill
+
+Either or both:
+
+- **Webhook (live):** add `RAPT_WEBHOOK_SECRET` (any long random string) and redeploy. In
+  brew.rapt.io → profile picture → Manage Account → My Integrations → Create Stream → Custom, use
+  `https://<your-app>/api/rapt/webhook?token=<RAPT_WEBHOOK_SECRET>`. The endpoint accepts JSON
+  with `device_id`/`device_name`, `gravity` (SG or ×1000), `temperature`, `battery` and a time
+  (`created_date`; arrival time if missing). Brewfather-style bodies (`name`, `temp`, `temp_unit`,
+  `gravity_unit`) work too. Then on the brew's fermentation step, link the Pill by its RAPT name.
+  A reading goes to the newest unfinished brew linked to that device.
+- **API (history + catch-up):** create an API secret in brew.rapt.io → Manage Account → API
+  Secrets, add `RAPT_USERNAME` (your RAPT email) and `RAPT_API_SECRET`, redeploy. The step then
+  lists your Pills to pick from; linking pulls everything since the brew day, "Sync now" pulls
+  the rest, and `vercel.json` runs `/api/cron/rapt` daily (same `CRON_SECRET` as reminders).
+
+RAPT says its API may change without notice, and the legacy portal is retired at the end of 2026;
+if sync starts failing, the webhook keeps working on its own.
+
 ## Layout
 
 ```text
@@ -155,6 +179,8 @@ src/app/brews               sessions, steps, problems, lessons (actions.ts has a
 src/app/compare             side-by-side brew comparison
 src/app/lessons             knowledge-base search (problems, lessons, notes)
 src/components/line-chart   dependency-free SVG line chart
+src/lib/rapt.ts             RAPT reading parsing, daily averages, velocity/ABV/stable summary
+src/lib/rapt-api.ts         RAPT API client, sync, storing webhook readings
 src/lib/search.ts           query parsing, filters, highlighting
 src/lib/calc.ts             IBU/SRM/OG/FG, water profile, efficiency, priming sugar
 src/lib/inventory.ts        stock ledger math and costing
